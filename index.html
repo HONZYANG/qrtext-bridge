@@ -839,14 +839,25 @@
     </div>
     <div class="meta-row">
       <label class="select-wrap" for="modeSelect" style="margin-left:0;">
-        <span>二维码模式</span>
+        <span>每屏码数</span>
         <select id="modeSelect">
-          <option value="grid6" selected>极速 · 6 码/页（3×2，推荐）</option>
-          <option value="grid4">高速 · 4 码/页（2×2，更稳）</option>
-          <option value="single">兼容 · 单码（1×1）</option>
+          <option value="grid6" selected>6 码/页（3×2，最快）</option>
+          <option value="grid4">4 码/页（2×2，更稳）</option>
+          <option value="dual">2 码/页（2×1）</option>
+          <option value="single">单码（1×1，最大）</option>
+        </select>
+      </label>
+      <label class="select-wrap" for="densitySelect" style="margin-left:0;">
+        <span>单码密度</span>
+        <select id="densitySelect">
+          <option value="standard" selected>标准 · 93×93（最快）</option>
+          <option value="low">低密度 · 73×73（约慢 1.8 倍）</option>
+          <option value="coarse">超低密度 · 57×57（约慢 3 倍）</option>
+          <option value="ultra">极限粗码 · 45×45（约慢 6 倍）</option>
         </select>
       </label>
     </div>
+    <p class="hint" style="margin:0 0 10px;">摄像头差时：先把“每屏码数”降到 <strong>4 码/页或更少</strong>，再把“单码密度”降到 <strong>低密度 / 超低密度 / 极限粗码</strong>；还认不出就直接用 <strong>单码 + 极限粗码</strong>。密度越低，码点越大越好认，但总帧数和轮播时间会增加。</p>
     <div class="actions">
       <button class="btn primary" id="generateBtn" type="button">生成二维码（自动全屏）</button>
       <span class="status" id="sendStatus"></span>
@@ -936,7 +947,8 @@
       </div>
       <div>
         <ul class="note-list">
-          <li>支持电脑端一页排 1 / 4 / 6 个二维码；把整页都放进画面即可，一次可同时读出多张码。</li>
+          <li>支持电脑端一页排 1 / 2 / 4 / 6 个二维码；把整页都放进画面即可，一次可同时读出多张码。</li>
+      <li>摄像头垃圾、码点看不清时：发送端选“单码 / 2 码页”＋“超低密度 / 极限粗码”。码会明显变大变稀疏，但总帧数更多、一轮更久；往中间档调直到能稳定识别。</li>
           <li>6 码极速页建议手机横屏、离屏幕近一点，让整页二维码铺满取景框。</li>
           <li>若安卓默认调到长焦镜头、要跑很远才能扫，点取景框左上角“镜头”换主摄/广角；选择会自动记住。</li>
           <li>若某一页比较糊，轻轻前后移动手机重新对焦；漏掉的帧会在下一轮补上。</li>
@@ -3854,10 +3866,18 @@ window.__ZXING_WASM_B64__ = "AGFzbQEAAAAB9gM9YAN/f38Bf2ABfwBgAn9/AGACf38Bf2ADf39
   }
 
   // 每个“页”同时显示 cols×rows 个二维码；一页里的每张码是一帧。
+  // 分块大小单独做成“单码密度”档位：chunk 越小，单码模块越少、码点越大，烂摄像头更容易识别，但帧数更多。
   var MODES = {
-    grid6:  { cols: 3, rows: 2, chunk: 760, interval: 260, jitter: 0.12, ecc: 'L' },
-    grid4:  { cols: 2, rows: 2, chunk: 760, interval: 260, jitter: 0.12, ecc: 'L' },
-    single: { cols: 1, rows: 1, chunk: 900, interval: 280, jitter: 0.10, ecc: 'L' }
+    grid6:  { cols: 3, rows: 2, interval: 260, jitter: 0.12, ecc: 'L' },
+    grid4:  { cols: 2, rows: 2, interval: 260, jitter: 0.12, ecc: 'L' },
+    dual:   { cols: 2, rows: 1, interval: 260, jitter: 0.12, ecc: 'L' },
+    single: { cols: 1, rows: 1, interval: 280, jitter: 0.10, ecc: 'L' }
+  };
+  var DENSITIES = {
+    standard: { chunk: 760, modules: 93, label: '标准' },
+    low:      { chunk: 420, modules: 73, label: '低密度' },
+    coarse:   { chunk: 240, modules: 57, label: '超低密度' },
+    ultra:    { chunk: 120, modules: 45, label: '极限粗码' }
   };
 
   var play = {
@@ -3926,8 +3946,19 @@ window.__ZXING_WASM_B64__ = "AGFzbQEAAAAB9gM9YAN/f38Bf2ABfwBgAn9/AGACf38Bf2ADf39
 
   function formatKb(bytes) { return (bytes / 1024).toFixed(1); }
 
+  function composeMode(layoutKey, densityKey) {
+    var base = MODES[layoutKey] || MODES.grid6;
+    var den = DENSITIES[densityKey] || DENSITIES.standard;
+    return {
+      cols: base.cols, rows: base.rows, interval: base.interval, jitter: base.jitter, ecc: base.ecc,
+      chunk: den.chunk, densityKey: DENSITIES[densityKey] ? densityKey : 'standard',
+      densityLabel: den.label, densityModules: den.modules
+    };
+  }
+
   function getMode() {
-    return MODES[$('modeSelect').value] || MODES.grid6;
+    var densityEl = $('densitySelect');
+    return composeMode($('modeSelect').value, densityEl ? densityEl.value : 'standard');
   }
 
   function updateImageInfo() {
@@ -3950,7 +3981,8 @@ window.__ZXING_WASM_B64__ = "AGFzbQEAAAAB9gM9YAN/f38Bf2ABfwBgAn9/AGACf38Bf2ADf39
     var over = total > MAX_FRAMES ? ' · 超过 ' + MAX_FRAMES + ' 帧上限，请换压缩档或 6 码页' : '';
     var pageTxt = parityPages ? (pages + ' 页（' + dataPages + ' 数据 + ' + parityPages + ' 校验）') : (pages + ' 页');
     $('imageInfo').innerHTML = '<strong>' + st.width + ' × ' + st.height + '</strong> · ' + st.formatLabel + ' ' +
-      formatKb(st.bytes.length) + ' KB' + origTxt + ' · gzip 后 ' + formatKb(st.packedLen) + ' KB · 共 ' +
+      formatKb(st.bytes.length) + ' KB' + origTxt + ' · gzip 后 ' + formatKb(st.packedLen) + ' KB · 单码 ' +
+      mode.densityModules + '×' + mode.densityModules + '（' + mode.densityLabel + '）· 共 ' +
       total + ' 帧 / ' + pageTxt + ' · 一轮约 ' + loopSec.toFixed(1) + ' 秒（约 ' + speed.toFixed(1) + ' KB/s）' + over;
     $('imageInfo').style.color = total > MAX_FRAMES ? 'var(--danger)' : '';
   }
@@ -4175,12 +4207,29 @@ window.__ZXING_WASM_B64__ = "AGFzbQEAAAAB9gM9YAN/f38Bf2ABfwBgAn9/AGACf38Bf2ADf39
     if (imageState.sourceImg) processImage();
   });
   $('modeSelect').addEventListener('change', function () {
+    try { localStorage.setItem('qtbLayout', $('modeSelect').value); } catch (e) {}
     if (imageState.bytes) updateImageInfo();
   });
+  if ($('densitySelect')) {
+    $('densitySelect').addEventListener('change', function () {
+      try { localStorage.setItem('qtbDensity', $('densitySelect').value); } catch (e) {}
+      if (imageState.bytes) updateImageInfo();
+    });
+  }
+  function restoreSendOptions() {
+    try {
+      var l = localStorage.getItem('qtbLayout');
+      if (l && MODES[l]) $('modeSelect').value = l;
+      var d = localStorage.getItem('qtbDensity');
+      if (d && DENSITIES[d] && $('densitySelect')) $('densitySelect').value = d;
+    } catch (e) {}
+  }
 
   /* ---------- QTB3 二进制帧 ---------- */
-  function buildTransfer(rawBytes, kind, modeKey) {
-    var mode = MODES[modeKey] || MODES.grid6;
+  function buildTransfer(rawBytes, kind, modeKey, densityKey) {
+    var mode = (modeKey && typeof modeKey === 'object')
+      ? modeKey
+      : composeMode(modeKey, densityKey || ($('densitySelect') ? $('densitySelect').value : 'standard'));
     var grid = mode.cols * mode.rows;
     var chunk = mode.chunk;
     var packed = pako.gzip(rawBytes);
@@ -5070,7 +5119,7 @@ window.__ZXING_WASM_B64__ = "AGFzbQEAAAAB9gM9YAN/f38Bf2ABfwBgAn9/AGACf38Bf2ADf39
           showSendError('先选择或粘贴一张图片');
           return;
         }
-        meta = buildTransfer(imageState.bytes, imageState.kind || 'j', $('modeSelect').value);
+        meta = buildTransfer(imageState.bytes, imageState.kind || 'j', getMode());
         if (meta.total > MAX_FRAMES) {
           showSendError('图片还是太大：需要 ' + meta.total + ' 帧（上限 ' + MAX_FRAMES + ' 帧），请换更小的图片压缩档');
           return;
@@ -5078,7 +5127,8 @@ window.__ZXING_WASM_B64__ = "AGFzbQEAAAAB9gM9YAN/f38Bf2ABfwBgAn9/AGACf38Bf2ADf39
         var loopSecImg = (meta.pageCount * meta.mode.interval / 1000).toFixed(1);
         var pageTxtImg = meta.pageCount + ' 页' + (meta.parityPageCount ? '（' + meta.dataPageCount + ' 数据 + ' + meta.parityPageCount + ' 校验）' : '');
         okMsg = '图片 ' + imageState.width + '×' + imageState.height + ' · ' + imageState.formatLabel + ' ' +
-          (meta.rawLen / 1024).toFixed(1) + ' KB · ' + meta.total + ' 帧 / ' + pageTxtImg + ' · 一轮约 ' + loopSecImg + ' 秒';
+          (meta.rawLen / 1024).toFixed(1) + ' KB · 单码 ' + meta.mode.densityModules + '×' + meta.mode.densityModules +
+          '（' + meta.mode.densityLabel + '）· ' + meta.total + ' 帧 / ' + pageTxtImg + ' · 一轮约 ' + loopSecImg + ' 秒';
       } else {
         var text = $('textInput').value;
         if (!text) {
@@ -5086,14 +5136,15 @@ window.__ZXING_WASM_B64__ = "AGFzbQEAAAAB9gM9YAN/f38Bf2ABfwBgAn9/AGACf38Bf2ADf39
           $('textInput').focus();
           return;
         }
-        meta = buildTransfer(new TextEncoder().encode(text), 't', $('modeSelect').value);
+        meta = buildTransfer(new TextEncoder().encode(text), 't', getMode());
         if (meta.total > MAX_FRAMES) {
           showSendError('文字太长了：需要 ' + meta.total + ' 帧，请分成几段发送');
           return;
         }
         var loopSecText = (meta.pageCount * meta.mode.interval / 1000).toFixed(1);
         var pageTxtText = meta.pageCount + ' 页' + (meta.parityPageCount ? '（' + meta.dataPageCount + ' 数据 + ' + meta.parityPageCount + ' 校验）' : '');
-        okMsg = '已压缩到 ' + (meta.packedLen / 1024).toFixed(1) + ' KB · ' + meta.total + ' 帧 / ' +
+        okMsg = '已压缩到 ' + (meta.packedLen / 1024).toFixed(1) + ' KB · 单码 ' + meta.mode.densityModules + '×' +
+          meta.mode.densityModules + '（' + meta.mode.densityLabel + '）· ' + meta.total + ' 帧 / ' +
           pageTxtText + ' · 一轮约 ' + loopSecText + ' 秒';
       }
       $('fixCodeInput').value = '';
@@ -6347,6 +6398,7 @@ window.__ZXING_WASM_B64__ = "AGFzbQEAAAAB9gM9YAN/f38Bf2ABfwBgAn9/AGACf38Bf2ADf39
   } else {
     setTab('recv');
   }
+  restoreSendOptions();
   countText();
   setContentMode('text');
   updateImageInfo();
