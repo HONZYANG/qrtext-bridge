@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' blob: data:; media-src blob: data:; connect-src 'none'; font-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; worker-src 'self'; manifest-src 'self'">
-<title>二维码文本桥 · 离线扫码端 · v1.0</title>
+<title>二维码文本桥 · 离线扫码端 · v1.1</title>
 
 <meta name="theme-color" content="#0b1220">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -796,7 +796,7 @@
 <div class="app">
   <header class="top">
     <div class="brand">
-      <h1>二维码文本桥 <span class="ver-badge">v1.0</span></h1>
+      <h1>二维码文本桥 <span class="ver-badge">v1.1</span></h1>
       <span class="pwa-badge" id="pwaBadge">正在准备离线包…</span>
       <p>把文字、图片或文件放到一端，用摄像头取走。支持一页多码（最多 6 码/页）动态轮播，内网离线可用、不装软件。</p>
     </div>
@@ -960,7 +960,7 @@
         <div class="receive-actions">
           <button class="btn primary" id="scanBtn" type="button">开始扫描</button>
           <button class="btn ghost" id="resetBtn" type="button">重新接收</button>
-          <button class="btn small ghost on" id="phoneSoundBtn" type="button">回传音：开</button>
+          <button class="btn small ghost" id="phoneSoundBtn" type="button">回传音：关</button>
         </div>
         <div class="sound-settings" id="soundSettings">
           <label>回传速度
@@ -15653,7 +15653,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
   /* ---------- 手机端：扫描时用扬声器回传缺帧位图 ---------- */
   var recvAudio = {
     ctx: null,
-    enabled: true,
+    enabled: false,
     timer: null,
     sources: [],
     nextFreeAt: 0,
@@ -15667,7 +15667,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     gain: 'normal'
   };
   try {
-    if (localStorage.getItem('qtbPhoneSound') === '0') recvAudio.enabled = false;
+    if (localStorage.getItem('qtbPhoneSound') === '1') recvAudio.enabled = true;
     var savedProfile = localStorage.getItem('qtbPhoneProfile') || '';
     var savedGain = localStorage.getItem('qtbPhoneGain') || '';
     if (PHONE_SOUND_PROFILES[savedProfile]) recvAudio.profile = savedProfile;
