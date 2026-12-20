@@ -1,5 +1,5 @@
 /* 二维码文本桥离线包：只缓存程序静态文件，不读取、不保存任何扫码内容。 */
-const CACHE_NAME = 'qrbridge-3820ee343578f9d3';
+const CACHE_NAME = 'qrbridge-3820ee343578f9d3-sw2';
 const STATIC_FILES = [
   './index.html',
   './manifest.webmanifest',
@@ -34,7 +34,13 @@ self.addEventListener('fetch', event => {
     caches.match(request, { ignoreSearch: true }).then(cached => {
       if (cached) return cached;
       if (request.mode === 'navigate') {
-        return caches.match('./index.html').then(page => page || fetch(request));
+        // 只给 PWA 自己的入口做离线兜底；同域下的其他页面（如测试页）必须走网络，
+        // 否则旧的导航兜底会把所有页面都替换成主程序 index.html。
+        const scopePath = new URL(self.registration.scope).pathname;
+        const isAppEntry = url.pathname === scopePath || url.pathname === scopePath + 'index.html';
+        if (isAppEntry) {
+          return caches.match('./index.html').then(page => page || fetch(request));
+        }
       }
       return fetch(request);
     })
