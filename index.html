@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' blob: data:; media-src blob: data:; connect-src 'none'; font-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; worker-src 'self'; manifest-src 'self'">
-<title>二维码文本桥 · 离线扫码端 · v1.1</title>
+<title>二维码文本桥 · 离线扫码端 · v1.2</title>
 
 <meta name="theme-color" content="#0b1220">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -796,7 +796,7 @@
 <div class="app">
   <header class="top">
     <div class="brand">
-      <h1>二维码文本桥 <span class="ver-badge">v1.1</span></h1>
+      <h1>二维码文本桥 <span class="ver-badge">v1.2</span></h1>
       <span class="pwa-badge" id="pwaBadge">正在准备离线包…</span>
       <p>把文字、图片或文件放到一端，用摄像头取走。支持一页多码（最多 6 码/页）动态轮播，内网离线可用、不装软件。</p>
     </div>
@@ -15530,7 +15530,9 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
   });
 
   $('fixBtn').addEventListener('click', toggleFixPlayback);
+  var fixPendingNumpad = null;
   $('fixCodeInput').addEventListener('input', function () {
+    fixPendingNumpad = null;
     var v = this.value
       .replace(/[０-９]/g, function (ch) { return String.fromCharCode(ch.charCodeAt(0) - 0xFEE0); })
       .replace(/＋/g, '+')
@@ -15538,9 +15540,9 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       .replace(/[^0-9+\-]/g, '');
     if (v !== this.value) this.value = v;
   });
-  function insertFixChar(input, ch) {
-    var start = input.selectionStart;
-    var end = input.selectionEnd;
+  function insertFixChar(input, ch, atStart, atEnd) {
+    var start = atStart, end = atEnd;
+    if (start == null || end == null) { start = input.selectionStart; end = input.selectionEnd; }
     if (start == null || end == null) { start = end = input.value.length; }
     if (start > end) { var tmp = start; start = end; end = tmp; }
     input.value = input.value.slice(0, start) + ch + input.value.slice(end);
@@ -15556,21 +15558,35 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       return;
     }
     if (e.ctrlKey || e.metaKey || e.altKey) return;
-    var np = /^Numpad([0-9])$/.exec(e.code || '');
+    var code = e.code || '';
+    var np = /^Numpad([0-9])$/.exec(code);
     if (np) {
-      e.preventDefault();
-      insertFixChar(this, np[1]);
+      // NumLock 开时交给浏览器原生输入，避免被重复插入；NumLock 关（key 不是数字）时手动补数字。
+      if (!/^[0-9]$/.test(e.key || '')) {
+        e.preventDefault();
+        insertFixChar(this, np[1]);
+      }
       return;
     }
-    if (e.code === 'NumpadAdd') {
-      e.preventDefault();
-      insertFixChar(this, '+');
-      return;
+    if (code === 'NumpadAdd' || code === 'NumpadSubtract') {
+      // 不拦截原生输入，否则部分浏览器/输入法会出现“原生 + 手动”两个符号；等到 keyup 若没输入再手动补一次。
+      fixPendingNumpad = {
+        input: this,
+        ch: code === 'NumpadAdd' ? '+' : '-',
+        start: this.selectionStart,
+        end: this.selectionEnd
+      };
     }
-    if (e.code === 'NumpadSubtract') {
-      e.preventDefault();
-      insertFixChar(this, '-');
-    }
+  });
+
+  $('fixCodeInput').addEventListener('keyup', function (e) {
+    var code = e.code || '';
+    if (code !== 'NumpadAdd' && code !== 'NumpadSubtract') return;
+    var pending = fixPendingNumpad;
+    fixPendingNumpad = null;
+    if (!pending || pending.input !== this) return;
+    // 输入框的 input 事件会清掉 pending；这里仍为 pending 说明浏览器没有产生原生输入，手动补一次。
+    insertFixChar(this, pending.ch, pending.start, pending.end);
   });
 
   $('stopBtn').addEventListener('click', function () {
