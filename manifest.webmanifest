@@ -1,0 +1,15 @@
+{
+  "name": "二维码文本桥 · 离线扫码端",
+  "short_name": "二维码桥",
+  "description": "本地扫码还原文字和图片，支持离线运行与声波补帧。",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0b1220",
+  "theme_color": "#0b1220",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
