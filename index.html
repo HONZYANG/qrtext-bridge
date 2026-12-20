@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' blob: data:; media-src blob: data:; connect-src 'none'; font-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; worker-src 'self'; manifest-src 'self'">
-<title>二维码文本桥 · 离线扫码端 · v1.3</title>
+<title>二维码文本桥 · 离线扫码端 · v1.4</title>
 
 <meta name="theme-color" content="#0b1220">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -796,7 +796,7 @@
 <div class="app">
   <header class="top">
     <div class="brand">
-      <h1>二维码文本桥 <span class="ver-badge">v1.3</span></h1>
+      <h1>二维码文本桥 <span class="ver-badge">v1.4</span></h1>
       <span class="pwa-badge" id="pwaBadge">正在准备离线包…</span>
       <p>把文字、图片或文件放到一端，用摄像头取走。支持一页多码（最多 6 码/页）动态轮播，局域网离线可用、不装软件。</p>
     </div>
@@ -815,7 +815,7 @@
   <!-- ===== 视图：发送端 ===== -->
   <section class="panel" id="panelSend" aria-label="发送端">
     <h2>粘贴文字、图片，或选择任意文件</h2>
-    <p class="hint">文字直接粘贴；图片可 Ctrl+V 粘贴、拖进来或点选；文件支持文档、压缩包、PDF 等任意类型。文件会按原始字节逐帧发送，越大帧数越多、耗时越长。</p>
+    <p class="hint">文字直接粘贴；图片可 Ctrl+V 粘贴、拖进来或点选；文件支持文档、压缩包、PDF 等任意类型。所有图片在发送前都会自动去除 EXIF、GPS 位置、设备型号、拍摄时间、缩略图等元数据；文件越大帧数越多、耗时越长。</p>
     <div class="content-switch" role="tablist" aria-label="内容类型">
       <button class="c-tab active" id="ctText" type="button">文字</button>
       <button class="c-tab" id="ctImage" type="button">图片</button>
@@ -832,7 +832,7 @@
         <input type="file" id="imageFile" accept="image/*" hidden>
         <div class="dz-icon">▧</div>
         <div class="dz-title">点击选择图片，或把图片拖到这里</div>
-        <div class="dz-sub">也可以复制图片后，直接在页面按 Ctrl+V 粘贴</div>
+        <div class="dz-sub">也可以复制图片后，直接在页面按 Ctrl+V 粘贴 · 自动去除 EXIF/GPS 等元数据</div>
       </div>
       <div class="image-preview-wrap" id="imagePreviewWrap" hidden>
         <img id="imagePreview" alt="待发送图片预览">
@@ -848,7 +848,7 @@
           <select id="imageQuality">
             <option value="png1920" selected>截图无损 · PNG 1920px（推荐）</option>
             <option value="png2560">截图原像素 · PNG 2560px（2K 屏不缩）</option>
-            <option value="original">原图原样 · 不缩放 / 不重编码</option>
+            <option value="original">原图像素 · 不缩放 / 自动去 EXIF</option>
             <option value="jpeg2200">照片清晰 · JPEG 2200px / 92%</option>
             <option value="jpeg1600">照片标准 · JPEG 1600px / 85%</option>
             <option value="jpeg1000">省时 · JPEG 1000px / 72%</option>
@@ -861,7 +861,7 @@
         <input type="file" id="fileInput" hidden>
         <div class="dz-icon">▤</div>
         <div class="dz-title">点击选择任意文件，或把文件拖到这里</div>
-        <div class="dz-sub">支持文档、PDF、压缩包、安装包等；文件不会被压缩，只做 gzip 传输压缩，接收端按原样还原</div>
+        <div class="dz-sub">支持文档、PDF、压缩包、安装包等；图片会自动去除 EXIF 等元数据，其余文件按原样还原（gzip 仅用于传输压缩）</div>
       </div>
       <div class="file-preview-wrap" id="filePreviewWrap" hidden>
         <div class="file-preview-name" id="filePreviewName"></div>
@@ -13894,6 +13894,348 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     });
   }
 
+  function concatByteParts(parts) {
+    var total = 0, i;
+    for (i = 0; i < parts.length; i++) total += parts[i].length;
+    var out = new Uint8Array(total), at = 0;
+    for (i = 0; i < parts.length; i++) { out.set(parts[i], at); at += parts[i].length; }
+    return out;
+  }
+
+  function readU32BE(b, o) {
+    return ((b[o] * 0x1000000) + (b[o + 1] << 16) + (b[o + 2] << 8) + b[o + 3]) >>> 0;
+  }
+  function readU32LE(b, o) {
+    return (b[o] + (b[o + 1] << 8) + (b[o + 2] << 16) + (b[o + 3] * 0x1000000)) >>> 0;
+  }
+  function writeU32LE(b, o, n) {
+    b[o] = n & 0xFF; b[o + 1] = (n >>> 8) & 0xFF; b[o + 2] = (n >>> 16) & 0xFF; b[o + 3] = (n >>> 24) & 0xFF;
+  }
+  function asciiAt(b, o, n) {
+    var s = '';
+    for (var i = 0; i < n; i++) s += String.fromCharCode(b[o + i]);
+    return s;
+  }
+
+  function parseExifOrientationFromTiff(t, base) {
+    if (!t || base + 8 > t.length) return 0;
+    var le;
+    if (t[base] === 0x49 && t[base + 1] === 0x49) le = true;
+    else if (t[base] === 0x4D && t[base + 1] === 0x4D) le = false;
+    else return 0;
+    function u16(o) { return le ? (t[o] | (t[o + 1] << 8)) : ((t[o] << 8) | t[o + 1]); }
+    function u32(o) { return le ? ((t[o] | (t[o + 1] << 8) | (t[o + 2] << 16) | (t[o + 3] * 0x1000000)) >>> 0) : (((t[o] * 0x1000000) + (t[o + 1] << 16) + (t[o + 2] << 8) + t[o + 3]) >>> 0); }
+    if (u16(base + 2) !== 42) return 0;
+    var ifd = base + u32(base + 4);
+    if (ifd + 2 > t.length) return 0;
+    var n = u16(ifd);
+    for (var k = 0; k < n; k++) {
+      var e = ifd + 2 + k * 12;
+      if (e + 12 > t.length) break;
+      if (u16(e) === 0x0112) {
+        var val = u16(e + 8);
+        return (val >= 1 && val <= 8) ? val : 0;
+      }
+    }
+    return 0;
+  }
+
+  function jpegExifOrientation(b) {
+    if (!b || b.length < 4 || b[0] !== 0xFF || b[1] !== 0xD8) return 0;
+    var i = 2;
+    while (i + 4 <= b.length) {
+      if (b[i] !== 0xFF) break;
+      while (i < b.length && b[i] === 0xFF) i++;
+      if (i >= b.length) break;
+      var m = b[i++];
+      if (m === 0xD9 || m === 0xDA) break;
+      if ((m >= 0xD0 && m <= 0xD7) || m === 0x01) continue;
+      if (i + 2 > b.length) break;
+      var len = (b[i] << 8) | b[i + 1];
+      if (len < 2 || i + len > b.length) break;
+      if (m === 0xE1 && len >= 8 && asciiAt(b, i + 2, 6) === 'Exif\0\0') {
+        return parseExifOrientationFromTiff(b, i + 8);
+      }
+      i += len;
+    }
+    return 0;
+  }
+
+  function webpExifOrientation(b) {
+    if (!b || b.length < 12 || asciiAt(b, 0, 4) !== 'RIFF' || asciiAt(b, 8, 4) !== 'WEBP') return 0;
+    var limit = Math.min(b.length, 8 + readU32LE(b, 4));
+    var i = 12;
+    while (i + 8 <= limit) {
+      var cc = asciiAt(b, i, 4);
+      var sz = readU32LE(b, i + 4);
+      var d = i + 8;
+      if (d + sz > limit) break;
+      if (cc === 'EXIF') {
+        var off = d;
+        if (sz >= 6 && asciiAt(b, d, 6) === 'Exif\0\0') off = d + 6;
+        return parseExifOrientationFromTiff(b, off);
+      }
+      i = d + sz + (sz & 1);
+    }
+    return 0;
+  }
+
+  function stripJpegMetadata(bytes) {
+    if (!bytes || bytes.length < 4 || bytes[0] !== 0xFF || bytes[1] !== 0xD8) throw new Error('JPEG 结构异常');
+    var parts = [bytes.subarray(0, 2)];
+    var i = 2;
+    while (i < bytes.length) {
+      if (bytes[i] !== 0xFF) throw new Error('JPEG 结构异常，无法去除元数据');
+      var start = i;
+      while (i < bytes.length && bytes[i] === 0xFF) i++;
+      if (i >= bytes.length) break;
+      var m = bytes[i++];
+      if (m === 0xD9) { parts.push(bytes.subarray(start, i)); break; }
+      if ((m >= 0xD0 && m <= 0xD7) || m === 0x01) { parts.push(bytes.subarray(start, i)); continue; }
+      if (i + 2 > bytes.length) throw new Error('JPEG 结构异常，无法去除元数据');
+      var len = (bytes[i] << 8) | bytes[i + 1];
+      if (len < 2 || i + len > bytes.length) throw new Error('JPEG 结构异常，无法去除元数据');
+      var end = i + len;
+      var keep = true;
+      if (m >= 0xE0 && m <= 0xEF) {
+        // 仅保留 Adobe APP14 色彩变换标志；EXIF/XMP/ICC/IPTC/MPF/JFIF 缩略图全部去掉。
+        keep = (m === 0xEE && asciiAt(bytes, i + 2, 5) === 'Adobe');
+      } else if (m === 0xFE) {
+        keep = false;
+      }
+      if (keep) parts.push(bytes.subarray(start, end));
+      i = end;
+      if (m === 0xDA) {
+        if (i < bytes.length) parts.push(bytes.subarray(i));
+        break;
+      }
+    }
+    return concatByteParts(parts);
+  }
+
+  function stripPngMetadata(bytes) {
+    var sig = [137, 80, 78, 71, 13, 10, 26, 10];
+    if (!bytes || bytes.length < 8) throw new Error('PNG 结构异常');
+    for (var s = 0; s < 8; s++) if (bytes[s] !== sig[s]) throw new Error('PNG 结构异常');
+    var keepTypes = { IHDR: 1, PLTE: 1, IDAT: 1, IEND: 1, tRNS: 1, sRGB: 1, acTL: 1, fcTL: 1, fdAT: 1 };
+    var parts = [bytes.subarray(0, 8)];
+    var i = 8, sawEnd = false;
+    while (i + 12 <= bytes.length) {
+      var len = readU32BE(bytes, i);
+      if (len > bytes.length - i - 12) throw new Error('PNG 结构异常，无法去除元数据');
+      var type = asciiAt(bytes, i + 4, 4);
+      var end = i + 12 + len;
+      if (keepTypes[type]) parts.push(bytes.subarray(i, end));
+      i = end;
+      if (type === 'IEND') { sawEnd = true; break; }
+    }
+    if (!sawEnd) throw new Error('PNG 结构不完整，无法去除元数据');
+    return concatByteParts(parts);
+  }
+
+  function stripWebpMetadata(bytes) {
+    if (!bytes || bytes.length < 12 || asciiAt(bytes, 0, 4) !== 'RIFF' || asciiAt(bytes, 8, 4) !== 'WEBP') throw new Error('WebP 结构异常');
+    var limit = Math.min(bytes.length, 8 + readU32LE(bytes, 4));
+    var chunks = [], total = 12, i = 12;
+    while (i + 8 <= limit) {
+      var cc = asciiAt(bytes, i, 4);
+      var sz = readU32LE(bytes, i + 4);
+      var d = i + 8;
+      var padded = sz + (sz & 1);
+      if (d + sz > limit) throw new Error('WebP 结构异常，无法去除元数据');
+      if (cc !== 'EXIF' && cc !== 'XMP ' && cc !== 'ICCP') {
+        var data = bytes.subarray(d, d + sz);
+        if (cc === 'VP8X' && sz >= 1) {
+          var copy = new Uint8Array(sz);
+          copy.set(data);
+          copy[0] = copy[0] & ~0x2C; // 清掉 ICC / EXIF / XMP 标志位
+          data = copy;
+        }
+        chunks.push({ cc: cc, data: data });
+        total += 8 + data.length + (data.length & 1);
+      }
+      i = d + padded;
+    }
+    var out = new Uint8Array(total);
+    out.set([0x52, 0x49, 0x46, 0x46], 0);
+    writeU32LE(out, 4, total - 8);
+    out.set([0x57, 0x45, 0x42, 0x50], 8);
+    var at = 12;
+    for (var q = 0; q < chunks.length; q++) {
+      var c = chunks[q];
+      for (var t = 0; t < 4; t++) out[at + t] = c.cc.charCodeAt(t);
+      writeU32LE(out, at + 4, c.data.length);
+      out.set(c.data, at + 8);
+      at += 8 + c.data.length + (c.data.length & 1);
+    }
+    return out;
+  }
+
+  function stripGifMetadata(bytes) {
+    if (!bytes || bytes.length < 13) return bytes;
+    var sig = asciiAt(bytes, 0, 6);
+    if (sig !== 'GIF87a' && sig !== 'GIF89a') return bytes;
+    var parts = [bytes.subarray(0, 13)];
+    var i = 13, packed = bytes[10];
+    if (packed & 0x80) {
+      var gct = 3 * (1 << ((packed & 7) + 1));
+      if (i + gct > bytes.length) throw new Error('GIF 结构异常，无法去除元数据');
+      parts.push(bytes.subarray(i, i + gct));
+      i += gct;
+    }
+    function skipSubBlocks(pos) {
+      while (pos < bytes.length) {
+        var n = bytes[pos++];
+        if (n === 0) return pos;
+        if (pos + n > bytes.length) throw new Error('GIF 结构异常，无法去除元数据');
+        pos += n;
+      }
+      throw new Error('GIF 结构不完整，无法去除元数据');
+    }
+    while (i < bytes.length) {
+      var b = bytes[i];
+      if (b === 0x3B) { parts.push(bytes.subarray(i, i + 1)); break; }
+      if (b === 0x21) {
+        if (i + 2 > bytes.length) throw new Error('GIF 结构异常，无法去除元数据');
+        var label = bytes[i + 1], end;
+        if (label === 0xFF) {
+          if (i + 14 > bytes.length) throw new Error('GIF 结构异常，无法去除元数据');
+          var appId = asciiAt(bytes, i + 3, 11);
+          end = skipSubBlocks(i + 14);
+          if (appId === 'NETSCAPE2.0' || appId === 'ANIMEXTS1.0') parts.push(bytes.subarray(i, end));
+          i = end; continue;
+        }
+        end = skipSubBlocks(i + 2);
+        if (label === 0xF9) parts.push(bytes.subarray(i, end));
+        i = end; continue;
+      }
+      if (b === 0x2C) {
+        var start = i;
+        if (i + 10 > bytes.length) throw new Error('GIF 结构异常，无法去除元数据');
+        var ip = bytes[i + 9], p = i + 10;
+        if (ip & 0x80) {
+          var lct = 3 * (1 << ((ip & 7) + 1));
+          if (p + lct > bytes.length) throw new Error('GIF 结构异常，无法去除元数据');
+          p += lct;
+        }
+        if (p >= bytes.length) throw new Error('GIF 结构不完整，无法去除元数据');
+        p = skipSubBlocks(p + 1);
+        parts.push(bytes.subarray(start, p));
+        i = p; continue;
+      }
+      throw new Error('GIF 结构异常，无法去除元数据');
+    }
+    return concatByteParts(parts);
+  }
+
+  function detectImageKind(b) {
+    if (!b || b.length < 4) return '';
+    if (b[0] === 0xFF && b[1] === 0xD8 && b[2] === 0xFF) return 'jpeg';
+    if (b[0] === 137 && b[1] === 80 && b[2] === 78 && b[3] === 71) return 'png';
+    if (b.length >= 12 && asciiAt(b, 0, 4) === 'RIFF' && asciiAt(b, 8, 4) === 'WEBP') return 'webp';
+    var g = asciiAt(b, 0, 4);
+    if (g === 'GIF8') return 'gif';
+    if (b[0] === 0x49 && b[1] === 0x49 && b[2] === 0x2A && b[3] === 0) return 'tiff';
+    if (b[0] === 0x4D && b[1] === 0x4D && b[2] === 0 && b[3] === 0x2A) return 'tiff';
+    if (b.length >= 12 && asciiAt(b, 4, 4) === 'ftyp') {
+      var brand = asciiAt(b, 8, 4);
+      if (brand === 'avif' || brand === 'avis') return 'avif';
+      if (brand === 'heic' || brand === 'heix' || brand === 'hevc' || brand === 'hevx' || brand === 'heim' || brand === 'heis' || brand === 'hevm' || brand === 'hevs' || brand === 'mif1' || brand === 'msf1') return 'heif';
+    }
+    return '';
+  }
+
+  function replaceExt(name, ext) {
+    var s = String(name || '文件');
+    var dot = s.lastIndexOf('.');
+    if (dot > 0) s = s.slice(0, dot);
+    return s + ext;
+  }
+
+  function reencodeImageBlob(blob, mime, quality) {
+    return new Promise(function (resolve, reject) {
+      var url = '';
+      function draw(src, w, h) {
+        try {
+          if (!w || !h) throw new Error('图片尺寸无效');
+          var canvas = document.createElement('canvas');
+          canvas.width = w; canvas.height = h;
+          var ctx = canvas.getContext('2d');
+          if (mime === 'image/jpeg') { ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, w, h); }
+          ctx.drawImage(src, 0, 0, w, h);
+          canvas.toBlob(function (outBlob) {
+            if (!outBlob) { reject(new Error('图片转码失败')); return; }
+            readBlobBytes(outBlob).then(function (bytes) { resolve({ bytes: bytes, width: w, height: h }); }).catch(reject);
+          }, mime, mime === 'image/png' ? undefined : (quality || 0.95));
+        } catch (e) { reject(e); }
+      }
+      function viaImg() {
+        try {
+          url = URL.createObjectURL(blob);
+          var img = new Image();
+          img.onload = function () {
+            try { URL.revokeObjectURL(url); } catch (e) {}
+            draw(img, img.naturalWidth || img.width, img.naturalHeight || img.height);
+          };
+          img.onerror = function () {
+            try { URL.revokeObjectURL(url); } catch (e) {}
+            reject(new Error('图片无法解码'));
+          };
+          img.src = url;
+        } catch (e) { reject(e); }
+      }
+      if (window.createImageBitmap) {
+        window.createImageBitmap(blob).then(function (bmp) {
+          try { draw(bmp, bmp.width, bmp.height); if (bmp.close) bmp.close(); } catch (e) { reject(e); }
+        }).catch(viaImg);
+      } else {
+        viaImg();
+      }
+    });
+  }
+
+  function sanitizeUploadedFile(bytes, name, mime) {
+    var kind = detectImageKind(bytes);
+    if (!kind) return Promise.resolve({ bytes: bytes, name: name, mime: mime, note: '' });
+    try {
+      if (kind === 'jpeg') {
+        var ori = jpegExifOrientation(bytes);
+        if (ori >= 2 && ori <= 8) {
+          return reencodeImageBlob(new Blob([bytes], { type: 'image/jpeg' }), 'image/jpeg', 0.95).then(function (r) {
+            return { bytes: stripJpegMetadata(r.bytes), name: name, mime: 'image/jpeg', note: '已去 EXIF/位置并校正方向' };
+          });
+        }
+        return Promise.resolve({ bytes: stripJpegMetadata(bytes), name: name, mime: mime || 'image/jpeg', note: '已去 EXIF/位置/设备等元数据' });
+      }
+      if (kind === 'png') {
+        return Promise.resolve({ bytes: stripPngMetadata(bytes), name: name, mime: mime || 'image/png', note: '已去图片元数据' });
+      }
+      if (kind === 'webp') {
+        var wori = webpExifOrientation(bytes);
+        if (wori >= 2 && wori <= 8) {
+          return reencodeImageBlob(new Blob([bytes], { type: 'image/webp' }), 'image/png', 0.95).then(function (r) {
+            return { bytes: stripPngMetadata(r.bytes), name: replaceExt(name, '.png'), mime: 'image/png', note: '已去 EXIF、校正方向并转为 PNG' };
+          });
+        }
+        return Promise.resolve({ bytes: stripWebpMetadata(bytes), name: name, mime: mime || 'image/webp', note: '已去 EXIF/XMP 等元数据' });
+      }
+      if (kind === 'gif') {
+        return Promise.resolve({ bytes: stripGifMetadata(bytes), name: name, mime: mime || 'image/gif', note: '已去注释/XMP 等元数据' });
+      }
+      if (kind === 'heif' || kind === 'avif' || kind === 'tiff') {
+        var srcMime = kind === 'avif' ? 'image/avif' : (kind === 'tiff' ? 'image/tiff' : 'image/heic');
+        return reencodeImageBlob(new Blob([bytes], { type: srcMime }), 'image/jpeg', 0.92).then(function (r) {
+          return { bytes: stripJpegMetadata(r.bytes), name: replaceExt(name, '.jpg'), mime: 'image/jpeg', note: '已去 EXIF 并转为 JPEG' };
+        }).catch(function () {
+          throw new Error('这张图片可能带 EXIF，当前浏览器无法解码去元数据；请先转成 JPEG/PNG 再发');
+        });
+      }
+    } catch (e) {
+      return Promise.reject(e);
+    }
+    return Promise.resolve({ bytes: bytes, name: name, mime: mime, note: '' });
+  }
+
   function toast(msg) {
     var t = $('toast');
     t.textContent = msg;
@@ -14085,6 +14427,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     size: 0,
     bytes: null,
     packedLen: 0,
+    note: '',
     processing: false,
     token: 0
   };
@@ -14121,11 +14464,12 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     var speed = loopSec > 0 ? (st.packedLen / 1024 / loopSec) : 0;
     var over = total > MAX_FRAMES ? ' · 超过 ' + MAX_FRAMES + ' 帧上限，请换 6 码页/标准密度，或先压缩文件' : '';
     var pageTxt = parityPages ? (pages + ' 页（' + dataPages + ' 数据 + ' + parityPages + ' 校验）') : (pages + ' 页');
+    var noteTxt = st.note ? ' · <strong style="color:#15803d">' + st.note + '</strong>' : '';
     $('filePreviewName').textContent = st.name + ' · ' + formatKb(st.size) + ' KB';
     $('fileInfo').innerHTML = '原文件 <strong>' + formatKb(st.size) + ' KB</strong> · gzip 后 ' +
       formatKb(st.packedLen) + ' KB · 单码 ' + mode.densityModules + '×' + mode.densityModules +
       '（' + mode.densityLabel + '）· 共 ' + total + ' 帧 / ' + pageTxt + ' · 一轮约 ' +
-      loopSec.toFixed(1) + ' 秒（约 ' + speed.toFixed(1) + ' KB/s）' + over;
+      loopSec.toFixed(1) + ' 秒（约 ' + speed.toFixed(1) + ' KB/s）' + noteTxt + over;
     $('fileInfo').style.color = total > MAX_FRAMES ? 'var(--danger)' : '';
   }
 
@@ -14136,6 +14480,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     fileState.size = 0;
     fileState.bytes = null;
     fileState.packedLen = 0;
+    fileState.note = '';
     fileState.processing = false;
     $('filePreviewWrap').hidden = true;
     $('fileDropzone').style.display = '';
@@ -14151,23 +14496,33 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     $('fileInfo').style.color = '';
     function finishRead(bytes) {
       if (token !== fileState.token) return;
-      try {
-        var packed = pako.gzip(bytes);
-        fileState.name = file.name || '未命名文件';
-        fileState.mime = file.type || 'application/octet-stream';
-        fileState.size = bytes.length;
-        fileState.bytes = bytes;
-        fileState.packedLen = packed.length;
-        fileState.processing = false;
-        $('filePreviewWrap').hidden = false;
-        $('fileDropzone').style.display = 'none';
-        updateFileInfo();
-        showSendOk('文件已就绪，点“生成二维码”即可');
-      } catch (e) {
+      $('fileInfo').textContent = '正在处理文件（图片自动去除 EXIF 等元数据）…';
+      sanitizeUploadedFile(bytes, file.name || '未命名文件', file.type || 'application/octet-stream').then(function (res) {
+        if (token !== fileState.token) return;
+        try {
+          var packed = pako.gzip(res.bytes);
+          fileState.name = res.name;
+          fileState.mime = res.mime;
+          fileState.size = res.bytes.length;
+          fileState.bytes = res.bytes;
+          fileState.packedLen = packed.length;
+          fileState.note = res.note || '';
+          fileState.processing = false;
+          $('filePreviewWrap').hidden = false;
+          $('fileDropzone').style.display = 'none';
+          updateFileInfo();
+          showSendOk(res.note ? ('文件已就绪（' + res.note + '），点“生成二维码”即可') : '文件已就绪，点“生成二维码”即可');
+        } catch (e) {
+          fileState.processing = false;
+          showSendError('文件处理失败：' + (e && e.message ? e.message : e));
+          updateFileInfo();
+        }
+      }).catch(function (e) {
+        if (token !== fileState.token) return;
         fileState.processing = false;
         showSendError('文件处理失败：' + (e && e.message ? e.message : e));
         updateFileInfo();
-      }
+      });
     }
     try {
       if (file.size > 16 * 1024 * 1024) {
@@ -14330,23 +14685,51 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     var natW = img.naturalWidth || img.width;
     var natH = img.naturalHeight || img.height;
 
-    // 1) 原图原样：PNG / JPEG / WebP 直接传原始字节，不缩放、不重编码。
+    // 1) 原图档：去元数据；PNG/JPEG/WebP 无损去 EXIF/XMP/ICC/注释。带旋转方向标记的图片改用 Canvas 烘焙方向后再传。
+    var forceMime = '';
+    var forceLimit = 0;
+    var forceQ = 0.95;
     if (q.mode === 'original' && srcBytes && (srcType === 'image/png' || srcType === 'image/jpeg' || srcType === 'image/webp')) {
-      var origKind = srcType === 'image/png' ? 'p' : (srcType === 'image/jpeg' ? 'j' : 'w');
-      var origLabel = srcType === 'image/png' ? 'PNG 原图' : (srcType === 'image/jpeg' ? 'JPEG 原图' : 'WebP 原图');
-      finish(new Blob([srcBytes], { type: srcType }), srcBytes, natW, natH, origKind, origLabel);
-      return;
+      try {
+        if (srcType === 'image/png') {
+          var pngClean = stripPngMetadata(srcBytes);
+          finish(new Blob([pngClean], { type: 'image/png' }), pngClean, natW, natH, 'p', 'PNG 原图 · 已去元数据');
+          return;
+        }
+        if (srcType === 'image/jpeg' && jpegExifOrientation(srcBytes) <= 1) {
+          var jpgClean = stripJpegMetadata(srcBytes);
+          finish(new Blob([jpgClean], { type: 'image/jpeg' }), jpgClean, natW, natH, 'j', 'JPEG 原图 · 已去元数据');
+          return;
+        }
+        if (srcType === 'image/webp' && webpExifOrientation(srcBytes) <= 1) {
+          var webpClean = stripWebpMetadata(srcBytes);
+          finish(new Blob([webpClean], { type: 'image/webp' }), webpClean, natW, natH, 'w', 'WebP 原图 · 已去元数据');
+          return;
+        }
+        // 带 EXIF 方向标记（2~8）：必须走 Canvas 重编码把方向烘进像素，否则去掉 EXIF 后画面会歪。
+        forceMime = srcType === 'image/webp' ? 'image/png' : 'image/jpeg';
+        forceLimit = Math.max(natW, natH);
+      } catch (e) {
+        fail('图片去除元数据失败：' + (e && e.message ? e.message : e));
+        return;
+      }
     }
 
-    // 2) 截图无损 PNG：源本身就是 PNG 且不超过最长边时，直接保留原始 PNG 字节。
+    // 2) 截图无损 PNG：源本身就是 PNG 且不超过最长边时，去掉元数据后保留原 PNG 像素。
     if (q.mime === 'image/png' && srcType === 'image/png' && srcBytes && Math.max(natW, natH) <= q.max) {
-      finish(new Blob([srcBytes], { type: 'image/png' }), srcBytes, natW, natH, 'p', 'PNG 无损');
-      return;
+      try {
+        var cleanShotPng = stripPngMetadata(srcBytes);
+        finish(new Blob([cleanShotPng], { type: 'image/png' }), cleanShotPng, natW, natH, 'p', 'PNG 无损 · 已去元数据');
+        return;
+      } catch (e) {
+        fail('图片去除元数据失败：' + (e && e.message ? e.message : e));
+        return;
+      }
     }
 
-    // 3) Canvas 缩放 / 转码
+    // 3) Canvas 缩放 / 转码（浏览器重新编码本身不带 EXIF，仍再做一次保险清理）
     var longSide = Math.max(natW, natH);
-    var limit = q.max || longSide || 4096;
+    var limit = forceMime ? forceLimit : (q.max || longSide || 4096);
     var scale = Math.min(1, limit / longSide);
     var w = Math.max(1, Math.round(natW * scale));
     var h = Math.max(1, Math.round(natH * scale));
@@ -14359,20 +14742,26 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     ctx.imageSmoothingEnabled = true;
     if ('imageSmoothingQuality' in ctx) ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(img, 0, 0, w, h);
-    var mime = q.mime || 'image/png';
+    var mime = forceMime || q.mime || 'image/png';
     var isPng = mime === 'image/png';
-    var label = isPng ? 'PNG 无损' : ('JPEG ' + Math.round((q.q || 0.9) * 100) + '%');
+    var qVal = forceMime ? forceQ : (q.q || 0.9);
+    var label = isPng ? 'PNG 无损 · 已去元数据' : ('JPEG ' + Math.round(qVal * 100) + '% · 已去元数据');
     var kind = isPng ? 'p' : 'j';
     canvas.toBlob(function (blob) {
       if (token !== imageState.token) return;
       if (!blob) { fail('图片压缩失败，换一张图片试试'); return; }
       readBlobBytes(blob).then(function (bytes) {
         if (token !== imageState.token) return;
-        finish(blob, bytes, w, h, kind, label);
+        try {
+          var clean = isPng ? stripPngMetadata(bytes) : stripJpegMetadata(bytes);
+          finish(new Blob([clean], { type: mime }), clean, w, h, kind, label);
+        } catch (e) {
+          fail('图片去除元数据失败：' + (e && e.message ? e.message : e));
+        }
       }).catch(function (e) {
         fail('图片处理失败：' + (e && e.message ? e.message : e));
       });
-    }, mime, isPng ? undefined : q.q);
+    }, mime, isPng ? undefined : qVal);
   }
 
   function handleImageFile(file) {
@@ -14392,9 +14781,11 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       if (loadToken !== imageState.loadToken) return;
       readBlobBytes(file).then(function (bytes) {
         if (loadToken !== imageState.loadToken) return;
+        var detected = detectImageKind(bytes);
+        var detectedMime = detected === 'jpeg' ? 'image/jpeg' : (detected === 'png' ? 'image/png' : (detected === 'webp' ? 'image/webp' : (detected === 'gif' ? 'image/gif' : (detected === 'heif' ? 'image/heic' : (detected === 'avif' ? 'image/avif' : '')))));
         imageState.sourceImg = img;
         imageState.sourceBytes = bytes;
-        imageState.sourceType = ftype;
+        imageState.sourceType = detectedMime || ftype;
         imageState.sourceName = file.name || '图片';
         setContentMode('image');
         processImage();
