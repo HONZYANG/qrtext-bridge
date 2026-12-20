@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' blob: data:; media-src blob: data:; connect-src 'none'; font-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; worker-src 'self'; manifest-src 'self'">
-<title>二维码文本桥 · 离线扫码端 · v1.5</title>
+<title>二维码文本桥 · 离线扫码端 · v1.6</title>
 
 <meta name="theme-color" content="#0b1220">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -796,7 +796,7 @@
 <div class="app">
   <header class="top">
     <div class="brand">
-      <h1>二维码文本桥 <span class="ver-badge">v1.5</span></h1>
+      <h1>二维码文本桥 <span class="ver-badge">v1.6</span></h1>
       <span class="pwa-badge" id="pwaBadge">正在准备离线包…</span>
       <p>把文字、图片或文件放到一端，用摄像头取走。支持一页多码（最多 8 码/页）动态轮播，局域网离线可用、不装软件。</p>
     </div>
@@ -965,7 +965,7 @@
           <div class="missing-list" id="missingList"></div>
           <div class="fix-code-label">电脑端直接输入这串数字（只按小键盘数字、+、-，最后按回车）：</div>
           <div class="fix-code-view" id="fixCodeOut" aria-live="polite"></div>
-          <div class="fix-hint" id="recvFixHint">电脑端开着“听音”时会自动补帧；也能全屏手输。</div>
+          <div class="fix-hint" id="recvFixHint">第一轮还在收新码时不会催补码；播完一轮仍有缺帧才提示。电脑端开着“听音”会自动补帧，也能全屏手输。</div>
         </div>
         <div class="receive-actions">
           <button class="btn primary" id="scanBtn" type="button">开始扫描</button>
@@ -998,7 +998,7 @@
       <li>摄像头垃圾、码点看不清时：发送端选“单码 / 2 码页”＋“超低密度 / 极限粗码”。码会明显变大变稀疏，但总帧数更多、一轮更久；往中间档调直到能稳定识别。</li>
           <li>多码极速页建议手机横屏、离屏幕近一点，让整页二维码铺满取景框。</li>
           <li>若安卓默认调到长焦镜头、要跑很远才能扫，点取景框左上角“镜头”换主摄/广角；选择会自动记住。</li>
-          <li>若某一页比较糊，轻轻前后移动手机重新对焦；漏掉的帧会在下一轮补上。</li>
+          <li>若某一页比较糊，轻轻前后移动手机重新对焦；漏掉的帧会在下一轮补上。第一轮还在收新码时不会提示补码，播完一轮仍有缺帧才弹出补码提示。</li>
           <li>回传速度默认“稳妥”。电脑识别不出时，先把手机音量调大，再依次试“标准 / 稳妥 / 极稳”；环境很好才用“极速”。只回传缺帧信息，不含正文。</li>
           <li>第一次联网打开并等顶部显示“离线包已就绪”后，Safari 点“分享 → 添加到主屏幕”。以后从桌面图标打开，飞行模式也能扫码。</li>
           <li>在 iPhone 上请使用 Safari 打开本页；Android 上 Chrome / 系统浏览器均可。</li>
@@ -16101,6 +16101,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     zxingError: '',
     lastScanError: '',
     fallbackLayoutIdx: 0,
+    scanBatch: null,
     jsqrCanvas: document.createElement('canvas')
   };
   state.ctx = state.canvas.getContext('2d', { willReadFrequently: true });
@@ -16382,6 +16383,10 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       schedulePhoneTick(500);
       return;
     }
+    if ((s.rounds || 0) < 1 || !s.hintReady) {
+      schedulePhoneTick(250);
+      return;
+    }
     var missing = [];
     for (var i = 0; i < s.total; i++) {
       if (!s.chunks[i]) missing.push(i + 1);
@@ -16510,10 +16515,97 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     return tag + '+0' + String(bitmap);
   }
 
+  var MISSING_HINT_QUIET_MS = 1200;
+  var MISSING_HINT_SMALL_MS = 1800;
+
+  function clearSessionTimers(s) {
+    if (!s) return;
+    if (s.hintTimer) { clearTimeout(s.hintTimer); s.hintTimer = null; }
+    if (s.smallTimer) { clearTimeout(s.smallTimer); s.smallTimer = null; }
+  }
+
+  function scheduleMissingHintCheck(s) {
+    if (!s || state.complete) return;
+    if (s.hintTimer) { clearTimeout(s.hintTimer); s.hintTimer = null; }
+    if ((s.rounds || 0) < 1 || s.hintReady) return;
+    var wait = Math.max(120, MISSING_HINT_QUIET_MS - (Date.now() - Math.max(s.lastNewAt || 0, s.roundAt || 0)));
+    s.hintTimer = setTimeout(function () {
+      s.hintTimer = null;
+      if (state.session !== s || state.complete) return;
+      if ((s.rounds || 0) < 1) return;
+      if (Date.now() - (s.lastNewAt || 0) < MISSING_HINT_QUIET_MS) {
+        scheduleMissingHintCheck(s);
+        return;
+      }
+      s.hintReady = true;
+      updateProgress();
+    }, wait);
+  }
+
+  function scheduleSmallRoundFallback(s) {
+    if (!s || s.total > 8) return;
+    if (s.smallTimer) clearTimeout(s.smallTimer);
+    s.smallTimer = setTimeout(function () {
+      s.smallTimer = null;
+      if (state.session !== s || state.complete || (s.rounds || 0) > 0) return;
+      if (Date.now() - (s.lastNewAt || 0) < MISSING_HINT_SMALL_MS) {
+        scheduleSmallRoundFallback(s);
+        return;
+      }
+      completeScanRound(s);
+    }, MISSING_HINT_SMALL_MS + 80);
+  }
+
+  function completeScanRound(s) {
+    if (!s || state.complete) return;
+    s.rounds = (s.rounds || 0) + 1;
+    s.roundAt = Date.now();
+    scheduleMissingHintCheck(s);
+    updateProgress();
+  }
+
+  function noteScanFrame(items) {
+    var s = state.session;
+    if (!s || state.complete || !items || !items.length) return;
+    var dataSeqs = [], hasParity = false;
+    for (var i = 0; i < items.length; i++) {
+      var p = items[i];
+      if (!p) continue;
+      if (p.parity) hasParity = true;
+      else if (typeof p.seq === 'number') dataSeqs.push(p.seq);
+    }
+    if (hasParity && s.seenData) s.sawParity = true;
+    if (!dataSeqs.length) return;
+    dataSeqs.sort(function (a, b) { return a - b; });
+    var dmax = dataSeqs[dataSeqs.length - 1];
+    if (!s.seenData) {
+      s.seenData = true;
+      s.dataHigh = dmax;
+      s.sawParity = false;
+      return;
+    }
+    // 同页最多 8 个码，页内 seq 最大差 7；跨轮回落至少 8 才判为换轮，
+    // 避免一页多码时识别顺序抖动误触发。
+    var wrapped = !!s.sawParity || (s.dataHigh != null && dmax < s.dataHigh - 7);
+    if (wrapped) {
+      s.dataHigh = dmax;
+      s.sawParity = false;
+      completeScanRound(s);
+    } else if (s.dataHigh == null || dmax > s.dataHigh) {
+      s.dataHigh = dmax;
+    }
+  }
+
+  function flushScanBatch() {
+    var batch = state.scanBatch;
+    state.scanBatch = null;
+    if (batch && batch.length) noteScanFrame(batch);
+  }
+
   function updateMissingUI(s) {
     var panel = $('missingPanel');
     if (!panel) return;
-    if (state.complete || !s || !s.total) {
+    if (state.complete || !s || !s.total || !s.hintReady || (s.rounds || 0) < 1) {
       panel.classList.remove('show');
       return;
     }
@@ -16526,7 +16618,8 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       return;
     }
     panel.classList.add('show');
-    $('missingTitle').textContent = '还差 ' + missing.length + ' 帧（已收 ' + s.got + ' / ' + s.total + ' 帧）';
+    var roundText = (s.rounds || 0) > 1 ? ('已播完 ' + s.rounds + ' 轮') : '已播完一轮';
+    $('missingTitle').textContent = roundText + '，还差 ' + missing.length + ' 帧（已收 ' + s.got + ' / ' + s.total + ' 帧）';
     $('missingList').textContent = '缺帧：' + formatFrameRanges(missing, '、', '–');
     var tag = codeTagForSession(s.id);
     if (tag) {
@@ -16555,7 +16648,13 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       pct = Math.round((got / total) * 100);
       pct = Math.max(0, Math.min(100, pct));
     }
-    $('progressText').textContent = total ? ('已接收 ' + got + ' / ' + total + ' 帧' + (s.recovered ? '（校验补回 ' + s.recovered + '）' : '')) : '等待扫码';
+    var progState = '';
+    if (s && total && !state.complete && got < total) {
+      if ((s.rounds || 0) < 1) progState = ' · 正在扫第一轮';
+      else if (!s.hintReady) progState = ' · 已过一轮，继续收新码';
+      else progState = ' · 已播完一轮，还差 ' + (total - got) + ' 帧';
+    }
+    $('progressText').textContent = total ? ('已接收 ' + got + ' / ' + total + ' 帧' + (s && s.recovered ? '（校验补回 ' + s.recovered + '）' : '') + progState) : '等待扫码';
     $('progressPct').textContent = total ? pct + '%' : '0%';
     $('progressBar').style.width = pct + '%';
     updateMissingUI(s);
@@ -16584,6 +16683,8 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
   }
 
   function newSession(id, total, crc, type) {
+    if (state.session) clearSessionTimers(state.session);
+    var nowMs = Date.now();
     state.session = {
       id: id,
       total: total,
@@ -16592,11 +16693,21 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       chunks: new Array(total),
       parity: {},
       recovered: 0,
-      got: 0
+      got: 0,
+      rounds: 0,
+      seenData: false,
+      sawParity: false,
+      dataHigh: -1,
+      roundAt: 0,
+      lastNewAt: nowMs,
+      hintReady: false,
+      hintTimer: null,
+      smallTimer: null
     };
     state.complete = false;
     clearResultView();
     updateProgress();
+    scheduleSmallRoundFallback(state.session);
   }
 
   function parseLegacyPayload(data) {
@@ -16721,7 +16832,9 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       s.chunks[missing[0]] = rec;
       s.got++;
       s.recovered++;
+      s.lastNewAt = Date.now();
       delete s.parity[key];
+      if ((s.rounds || 0) > 0 && !s.hintReady) scheduleMissingHintCheck(s);
       updateProgress();
     }
   }
@@ -16740,11 +16853,17 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
         state.complete = true;
         finishReceive();
       }
+      if (!state.complete) {
+        if (state.scanBatch) state.scanBatch.push(p);
+        else noteScanFrame([p]);
+      }
       return;
     }
     if (!s.chunks[p.seq]) {
       s.chunks[p.seq] = p.bytes;
       s.got++;
+      s.lastNewAt = Date.now();
+      if ((s.rounds || 0) > 0 && !s.hintReady) scheduleMissingHintCheck(s);
       updateProgress();
     }
     tryRecover(s);
@@ -16752,10 +16871,15 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       state.complete = true;
       finishReceive();
     }
+    if (!state.complete) {
+      if (state.scanBatch) state.scanBatch.push(p);
+      else noteScanFrame([p]);
+    }
   }
 
   function finishReceive() {
     var s = state.session;
+    if (s) clearSessionTimers(s);
     try {
       var totalLen = 0;
       for (var i = 0; i < s.total; i++) totalLen += s.chunks[i].length;
@@ -16990,6 +17114,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
   async function scanLoop() {
     if (!state.scanning || state.complete || state.scanBusy) return;
     state.scanBusy = true;
+    state.scanBatch = [];
     var t0 = performance.now();
     var vw = video.videoWidth || 0;
     var vh = video.videoHeight || 0;
@@ -17096,6 +17221,8 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
         setRecvStatus('扫描异常：' + errText(e), 'error');
       }
     } finally {
+      if (state.scanBatch && state.scanBatch.length) flushScanBatch();
+      state.scanBatch = null;
       state.scanBusy = false;
     }
     if (!state.complete && state.scanning) scheduleNextScan();
@@ -17319,8 +17446,10 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     recvAudio.lastKey = '';
     recvAudio.stateKey = '';
     recvAudio.stateChangedAt = 0;
+    if (state.session) clearSessionTimers(state.session);
     state.session = null;
     state.complete = false;
+    state.scanBatch = null;
     state.scanCount = 0;
     state.missStreak = 0;
     state.lastDiagAt = 0;
