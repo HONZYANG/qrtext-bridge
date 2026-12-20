@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' blob: data:; media-src blob: data:; connect-src 'none'; font-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; worker-src 'self'; manifest-src 'self'">
-<title>二维码文本桥 · 离线扫码端 · v1.4</title>
+<title>二维码文本桥 · 离线扫码端 · v1.5</title>
 
 <meta name="theme-color" content="#0b1220">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -796,9 +796,9 @@
 <div class="app">
   <header class="top">
     <div class="brand">
-      <h1>二维码文本桥 <span class="ver-badge">v1.4</span></h1>
+      <h1>二维码文本桥 <span class="ver-badge">v1.5</span></h1>
       <span class="pwa-badge" id="pwaBadge">正在准备离线包…</span>
-      <p>把文字、图片或文件放到一端，用摄像头取走。支持一页多码（最多 6 码/页）动态轮播，局域网离线可用、不装软件。</p>
+      <p>把文字、图片或文件放到一端，用摄像头取走。支持一页多码（最多 8 码/页）动态轮播，局域网离线可用、不装软件。</p>
     </div>
     <div class="chips">
       <span class="chip">多码加速</span>
@@ -878,7 +878,8 @@
       <label class="select-wrap" for="modeSelect" style="margin-left:0;">
         <span>每屏码数</span>
         <select id="modeSelect">
-          <option value="grid6" selected>6 码/页（3×2，最快）</option>
+          <option value="grid8">8 码/页（4×2，2K 宽屏最快）</option>
+          <option value="grid6" selected>6 码/页（3×2）</option>
           <option value="grid4">4 码/页（2×2，更稳）</option>
           <option value="dual">2 码/页（2×1）</option>
           <option value="single">单码（1×1，最大）</option>
@@ -893,8 +894,17 @@
           <option value="ultra">极限粗码 · 45×45（约慢 6 倍）</option>
         </select>
       </label>
+      <label class="select-wrap" for="playSpeedSelect" style="margin-left:0;">
+        <span>播放速度</span>
+        <select id="playSpeedSelect">
+          <option value="steady" selected>稳妥 · 260ms/页</option>
+          <option value="fast">快速 · 220ms/页</option>
+          <option value="turbo">极速 · 180ms/页</option>
+          <option value="insane">极限 · 140ms/页（易漏页）</option>
+        </select>
+      </label>
     </div>
-    <p class="hint" style="margin:0 0 10px;">摄像头差时：先把“每屏码数”降到 <strong>4 码/页或更少</strong>，再把“单码密度”降到 <strong>低密度 / 超低密度 / 极限粗码</strong>；还认不出就直接用 <strong>单码 + 极限粗码</strong>。密度越低，码点越大越好认，但总帧数和轮播时间会增加。</p>
+    <p class="hint" style="margin:0 0 10px;">2K 宽屏优先选 <strong>8 码/页（4×2）</strong>，二维码会几乎铺满整屏，白边只剩规范要求的静区；摄像头好可从“稳妥 260ms”逐档试到“极限 140ms”，漏页多就退回上一档。摄像头差时把“每屏码数”降到 <strong>4 码/页或更少</strong>，再把“单码密度”降到 <strong>低密度 / 超低密度 / 极限粗码</strong>；还认不出就用 <strong>单码 + 极限粗码</strong>。</p>
     <div class="actions">
       <button class="btn primary" id="generateBtn" type="button">生成二维码（自动全屏）</button>
       <span class="status" id="sendStatus"></span>
@@ -922,7 +932,7 @@
         <canvas id="qrCanvas" aria-label="动态二维码"></canvas>
       </div>
     </section>
-    <p class="hint" style="margin:14px 0 0;">二维码会循环播放，手机端读到“已收齐”为止。截图/小字优先选“截图无损 PNG”；一页 6 码时手机横屏扫整页更快。</p>
+    <p class="hint" style="margin:14px 0 0;">二维码会循环播放，手机端读到“已收齐”为止。截图/小字优先选“截图无损 PNG”；一页 6/8 码时手机横屏扫整页更快。</p>
   </section>
 
   <!-- ===== 视图：接收端 ===== -->
@@ -986,7 +996,7 @@
         <ul class="note-list">
           <li>支持电脑端一页排 1 / 2 / 4 / 6 个二维码；把整页都放进画面即可，一次可同时读出多张码。</li>
       <li>摄像头垃圾、码点看不清时：发送端选“单码 / 2 码页”＋“超低密度 / 极限粗码”。码会明显变大变稀疏，但总帧数更多、一轮更久；往中间档调直到能稳定识别。</li>
-          <li>6 码极速页建议手机横屏、离屏幕近一点，让整页二维码铺满取景框。</li>
+          <li>多码极速页建议手机横屏、离屏幕近一点，让整页二维码铺满取景框。</li>
           <li>若安卓默认调到长焦镜头、要跑很远才能扫，点取景框左上角“镜头”换主摄/广角；选择会自动记住。</li>
           <li>若某一页比较糊，轻轻前后移动手机重新对焦；漏掉的帧会在下一轮补上。</li>
           <li>回传速度默认“稳妥”。电脑识别不出时，先把手机音量调大，再依次试“标准 / 稳妥 / 极稳”；环境很好才用“极速”。只回传缺帧信息，不含正文。</li>
@@ -14356,11 +14366,35 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
   // 每个“页”同时显示 cols×rows 个二维码；一页里的每张码是一帧。
   // 分块大小单独做成“单码密度”档位：chunk 越小，单码模块越少、码点越大，烂摄像头更容易识别，但帧数更多。
   var MODES = {
+    grid8:  { cols: 4, rows: 2, interval: 260, jitter: 0.12, ecc: 'L' },
     grid6:  { cols: 3, rows: 2, interval: 260, jitter: 0.12, ecc: 'L' },
     grid4:  { cols: 2, rows: 2, interval: 260, jitter: 0.12, ecc: 'L' },
     dual:   { cols: 2, rows: 1, interval: 260, jitter: 0.12, ecc: 'L' },
     single: { cols: 1, rows: 1, interval: 280, jitter: 0.10, ecc: 'L' }
   };
+
+  // 播放速度档位；实际以接收端能稳定解码为准，漏页多就退回上一档。
+  var PLAY_SPEEDS = {
+    steady: { ms: 260, label: '稳妥 260ms' },
+    fast:   { ms: 220, label: '快速 220ms' },
+    turbo:  { ms: 180, label: '极速 180ms' },
+    insane: { ms: 140, label: '极限 140ms' }
+  };
+
+  function getPlaySpeedMs() {
+    var el = $('playSpeedSelect');
+    if (el && PLAY_SPEEDS[el.value]) return PLAY_SPEEDS[el.value].ms;
+    return 260;
+  }
+
+  function isWide2KScreen() {
+    try {
+      var dpr = window.devicePixelRatio || 1;
+      var sw = ((window.screen && window.screen.width) || window.innerWidth || 0) * dpr;
+      var sh = ((window.screen && window.screen.height) || window.innerHeight || 0) * dpr;
+      return sw >= 2200 && sh >= 1200 && sw / sh >= 1.6;
+    } catch (e) { return false; }
+  }
   var DENSITIES = {
     standard: { chunk: 760, modules: 93, label: '标准' },
     low:      { chunk: 420, modules: 73, label: '低密度' },
@@ -14460,7 +14494,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     var dataPages = Math.ceil(total / grid) || 1;
     var parityPages = parityPageCountFor(dataPages);
     var pages = dataPages + parityPages;
-    var loopSec = pages * mode.interval / 1000;
+    var loopSec = pages * getPlaySpeedMs() / 1000;
     var speed = loopSec > 0 ? (st.packedLen / 1024 / loopSec) : 0;
     var over = total > MAX_FRAMES ? ' · 超过 ' + MAX_FRAMES + ' 帧上限，请换 6 码页/标准密度，或先压缩文件' : '';
     var pageTxt = parityPages ? (pages + ' 页（' + dataPages + ' 数据 + ' + parityPages + ' 校验）') : (pages + ' 页');
@@ -14620,7 +14654,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     var dataPages = Math.ceil(total / grid) || 1;
     var parityPages = parityPageCountFor(dataPages);
     var pages = dataPages + parityPages;
-    var loopSec = pages * mode.interval / 1000;
+    var loopSec = pages * getPlaySpeedMs() / 1000;
     var speed = loopSec > 0 ? (st.packedLen / 1024 / loopSec) : 0;
     var origTxt = st.sourceBytes ? '（原 ' + formatKb(st.sourceBytes.length) + ' KB）' : '';
     var over = total > MAX_FRAMES ? ' · 超过 ' + MAX_FRAMES + ' 帧上限，请换压缩档或 6 码页' : '';
@@ -14899,12 +14933,23 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       if (fileState.bytes) updateFileInfo();
     });
   }
+  if ($('playSpeedSelect')) {
+    $('playSpeedSelect').addEventListener('change', function () {
+      try { localStorage.setItem('qtbPlaySpeed', $('playSpeedSelect').value); } catch (e) {}
+      if (play.running) play.intervalMs = getPlaySpeedMs();
+      if (imageState.bytes) updateImageInfo();
+      if (fileState.bytes) updateFileInfo();
+    });
+  }
   function restoreSendOptions() {
     try {
       var l = localStorage.getItem('qtbLayout');
       if (l && MODES[l]) $('modeSelect').value = l;
+      else if (isWide2KScreen() && $('modeSelect')) $('modeSelect').value = 'grid8';
       var d = localStorage.getItem('qtbDensity');
       if (d && DENSITIES[d] && $('densitySelect')) $('densitySelect').value = d;
+      var sp = localStorage.getItem('qtbPlaySpeed');
+      if (sp && PLAY_SPEEDS[sp] && $('playSpeedSelect')) $('playSpeedSelect').value = sp;
     } catch (e) {}
   }
 
@@ -15084,12 +15129,14 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
   }
 
   function pageGridForCount(count, mode) {
-    // 不足一页时不要把码挤在左上角：按实际数量居中排版，1 帧直接占满整页
+    // 不足一页时不要把码挤在左上角：按实际数量选最接近正方形的排法，尽量把码放大。
     if (count <= 1) return { cols: 1, rows: 1 };
     if (count === 2) return { cols: 2, rows: 1 };
     if (count === 3) return { cols: 3, rows: 1 };
     if (count === 4) return { cols: 2, rows: 2 };
     if (count === 5) return { cols: 3, rows: 2 };
+    if (count === 6) return { cols: 3, rows: 2 };
+    if (count === 7) return { cols: 4, rows: 2 };
     return { cols: mode.cols, rows: mode.rows };
   }
 
@@ -15124,8 +15171,9 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     }
     var quiet = 4; // 保留 QR 规范要求的 4 模块静区，不再额外留多余空白
     var totalMod = maxN + quiet * 2;
-    // 不再按单个格子扣 pad 再居中，而是整块紧凑排布：相邻码的静区刚好相接。
-    var scale = Math.max(1, Math.floor(Math.min(lay.W / (cols * totalMod), lay.H / (rows * totalMod))));
+    // 整块紧凑排布：相邻码的静区刚好相接；允许非整数像素缩放并按像素边界取整，避免 2K 屏因向下取整浪费一圈白边。
+    var rawScale = Math.min(lay.W / (cols * totalMod), lay.H / (rows * totalMod));
+    var scale = rawScale >= 3 ? rawScale : Math.max(1, Math.floor(rawScale));
     var unit = totalMod * scale;
     var gridW = cols * unit;
     var gridH = rows * unit;
@@ -15137,19 +15185,23 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       var row = Math.floor(slot / cols);
       var col = slot % cols;
       var rowSlots = Math.min(cols, count - row * cols);
-      var rowPad = Math.round((cols - rowSlots) * unit / 2);
-      var x = originX + rowPad + col * unit;
-      var y = originY + row * unit;
+      var rowPad = (cols - rowSlots) * unit / 2;
+      var cellX = Math.round(originX + rowPad + col * unit);
+      var cellY = Math.round(originY + row * unit);
       var n = item.n;
       ctx.fillStyle = '#000000';
       for (var r = 0; r < n; r++) {
         var runStart = -1;
+        var py0 = Math.round(cellY + (r + quiet) * scale);
+        var py1 = Math.round(cellY + (r + 1 + quiet) * scale);
         for (var c = 0; c <= n; c++) {
           var dark = c < n && isBitSet(item.bits, r * n + c);
           if (dark) {
             if (runStart < 0) runStart = c;
           } else if (runStart >= 0) {
-            ctx.fillRect(x + (runStart + quiet) * scale, y + (r + quiet) * scale, (c - runStart) * scale, scale);
+            var px0 = Math.round(cellX + (runStart + quiet) * scale);
+            var px1 = Math.round(cellX + (c + quiet) * scale);
+            ctx.fillRect(px0, py0, px1 - px0, py1 - py0);
             runStart = -1;
           }
         }
@@ -15247,7 +15299,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     play.fixKey = null;
     play.fixSeqs = isFix && fixLabels ? fixLabels.slice() : [];
     // 补帧模式按正常轮播节奏走（以前反而被拉慢到 340ms，效率更低）
-    play.intervalMs = meta.mode.interval;
+    play.intervalMs = getPlaySpeedMs();
     play.running = true;
     updateFixUi();
     $('playStage').classList.add('active');
@@ -15847,7 +15899,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
           showSendError('图片还是太大：需要 ' + meta.total + ' 帧（上限 ' + MAX_FRAMES + ' 帧），请换更小的图片压缩档');
           return;
         }
-        var loopSecImg = (meta.pageCount * meta.mode.interval / 1000).toFixed(1);
+        var loopSecImg = (meta.pageCount * getPlaySpeedMs() / 1000).toFixed(1);
         var pageTxtImg = meta.pageCount + ' 页' + (meta.parityPageCount ? '（' + meta.dataPageCount + ' 数据 + ' + meta.parityPageCount + ' 校验）' : '');
         okMsg = '图片 ' + imageState.width + '×' + imageState.height + ' · ' + imageState.formatLabel + ' ' +
           (meta.rawLen / 1024).toFixed(1) + ' KB · 单码 ' + meta.mode.densityModules + '×' + meta.mode.densityModules +
@@ -15867,7 +15919,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
           showSendError('文件太大：需要 ' + meta.total + ' 帧（上限 ' + MAX_FRAMES + ' 帧），请换成 6 码页/标准密度，或先压缩/拆分文件');
           return;
         }
-        var loopSecFile = (meta.pageCount * meta.mode.interval / 1000).toFixed(1);
+        var loopSecFile = (meta.pageCount * getPlaySpeedMs() / 1000).toFixed(1);
         var pageTxtFile = meta.pageCount + ' 页' + (meta.parityPageCount ? '（' + meta.dataPageCount + ' 数据 + ' + meta.parityPageCount + ' 校验）' : '');
         okMsg = '文件 ' + fileState.name + ' · ' + formatKb(fileState.size) + ' KB · gzip 后 ' +
           formatKb(meta.packedLen) + ' KB · 单码 ' + meta.mode.densityModules + '×' + meta.mode.densityModules +
@@ -15884,7 +15936,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
           showSendError('文字太长了：需要 ' + meta.total + ' 帧，请分成几段发送');
           return;
         }
-        var loopSecText = (meta.pageCount * meta.mode.interval / 1000).toFixed(1);
+        var loopSecText = (meta.pageCount * getPlaySpeedMs() / 1000).toFixed(1);
         var pageTxtText = meta.pageCount + ' 页' + (meta.parityPageCount ? '（' + meta.dataPageCount + ' 数据 + ' + meta.parityPageCount + ' 校验）' : '');
         okMsg = '已压缩到 ' + (meta.packedLen / 1024).toFixed(1) + ' KB · 单码 ' + meta.mode.densityModules + '×' +
           meta.mode.densityModules + '（' + meta.mode.densityLabel + '）· ' + meta.total + ' 帧 / ' +
