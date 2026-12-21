@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' blob: data:; media-src blob: data:; connect-src 'none'; font-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; worker-src 'self'; manifest-src 'self'">
-<title>二维码文本桥 · 离线扫码端 · v1.6</title>
+<title>二维码文本桥 · 离线扫码端 · v1.7</title>
 
 <meta name="theme-color" content="#0b1220">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -529,6 +529,18 @@
     display: block;
     background: #000;
   }
+  #fileVideo {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    display: block;
+    background: #000;
+    z-index: 5;
+    pointer-events: none;
+  }
+  #fileVideo[hidden] { display: none; }
   .camera-idle {
     position: absolute;
     inset: 0;
@@ -796,7 +808,7 @@
 <div class="app">
   <header class="top">
     <div class="brand">
-      <h1>二维码文本桥 <span class="ver-badge">v1.6</span></h1>
+      <h1>二维码文本桥 <span class="ver-badge">v1.7</span></h1>
       <span class="pwa-badge" id="pwaBadge">正在准备离线包…</span>
       <p>把文字、图片或文件放到一端，用摄像头取走。支持一页多码（最多 8 码/页）动态轮播，局域网离线可用、不装软件。</p>
     </div>
@@ -943,6 +955,7 @@
       <div>
         <div class="camera-box">
           <video id="video" playsinline muted webkit-playsinline></video>
+          <video id="fileVideo" playsinline muted webkit-playsinline preload="auto" hidden></video>
           <div class="scan-guide" id="scanGuide"><span>横屏让整页二维码铺满画面</span></div>
           <div class="camera-idle" id="cameraIdle">
             <div class="big-icon">▣</div>
@@ -969,6 +982,8 @@
         </div>
         <div class="receive-actions">
           <button class="btn primary" id="scanBtn" type="button">开始扫描</button>
+          <button class="btn ghost" id="videoPickBtn" type="button">上传视频读码</button>
+          <input type="file" id="videoFile" accept="video/*" hidden>
           <button class="btn ghost" id="resetBtn" type="button">重新接收</button>
           <button class="btn small ghost" id="phoneSoundBtn" type="button">回传音：关</button>
         </div>
@@ -999,6 +1014,7 @@
           <li>多码极速页建议手机横屏、离屏幕近一点，让整页二维码铺满取景框。</li>
           <li>若安卓默认调到长焦镜头、要跑很远才能扫，点取景框左上角“镜头”换主摄/广角；选择会自动记住。</li>
           <li>若某一页比较糊，轻轻前后移动手机重新对焦；漏掉的帧会在下一轮补上。第一轮还在收新码时不会提示补码，播完一轮仍有缺帧才弹出补码提示。</li>
+          <li>电脑端或手机端都可以点“上传视频读码”：选一段本地录好的二维码视频逐帧解码，不上传网络；视频保持静音不播放声音，回传音在视频读码时强制关闭。</li>
           <li>回传速度默认“稳妥”。电脑识别不出时，先把手机音量调大，再依次试“标准 / 稳妥 / 极稳”；环境很好才用“极速”。只回传缺帧信息，不含正文。</li>
           <li>第一次联网打开并等顶部显示“离线包已就绪”后，Safari 点“分享 → 添加到主屏幕”。以后从桌面图标打开，飞行模式也能扫码。</li>
           <li>在 iPhone 上请使用 Safari 打开本页；Android 上 Chrome / 系统浏览器均可。</li>
@@ -16084,6 +16100,9 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     stream: null,
     starting: false,
     scanning: false,
+    videoMode: false,
+    videoRunId: 0,
+    videoObjectUrl: '',
     scanBusy: false,
     frameCbId: null,
     scheduleTimer: null,
@@ -16108,6 +16127,9 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
   state.jsqrCtx = state.jsqrCanvas.getContext('2d', { willReadFrequently: true });
 
   var video = $('video');
+  var fileVideo = $('fileVideo');
+  var videoFileInput = $('videoFile');
+  var videoPickBtn = $('videoPickBtn');
   var resultObjectUrl = '';
 
   /* ---------- 手机端：扫描时用扬声器回传缺帧位图 ---------- */
@@ -16127,7 +16149,9 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     gain: 'normal'
   };
   try {
-    if (localStorage.getItem('qtbPhoneSound') === '1') recvAudio.enabled = true;
+    // 回传音每次打开页面一律默认关闭，只有手动点击“回传音”才在当前会话开启
+    recvAudio.enabled = false;
+    localStorage.removeItem('qtbPhoneSound');
     var savedProfile = localStorage.getItem('qtbPhoneProfile') || '';
     var savedGain = localStorage.getItem('qtbPhoneGain') || '';
     if (PHONE_SOUND_PROFILES[savedProfile]) recvAudio.profile = savedProfile;
@@ -16179,6 +16203,13 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
   function updatePhoneSoundBtn() {
     var btn = $('phoneSoundBtn');
     if (!btn) return;
+    if (state.videoMode) {
+      btn.textContent = '回传音：关（视频读码）';
+      btn.classList.remove('on');
+      btn.disabled = true;
+      return;
+    }
+    btn.disabled = false;
     btn.textContent = recvAudio.enabled ? '回传音：开' : '回传音：关';
     btn.classList.toggle('on', !!recvAudio.enabled);
   }
@@ -16355,6 +16386,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
   }
 
   function schedulePhoneTick(ms) {
+    if (state.videoMode) return;
     if (recvAudio.timer || !recvAudio.enabled || !state.scanning || state.complete) return;
     recvAudio.timer = setTimeout(phoneSoundTick, Math.max(10, ms));
   }
@@ -16376,7 +16408,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
 
   function phoneSoundTick() {
     recvAudio.timer = null;
-    if (!recvAudio.enabled || !state.scanning || state.complete) return;
+    if (state.videoMode || !recvAudio.enabled || !state.scanning || state.complete) return;
     var s = state.session;
     var tag = s ? codeTagForSession(s.id) : '';
     if (!s || !s.total || !tag) {
@@ -16429,7 +16461,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
   }
 
   function kickPhoneSound() {
-    if (!recvAudio.enabled || !state.scanning || state.complete) return;
+    if (state.videoMode || !recvAudio.enabled || !state.scanning || state.complete) return;
     if (!recvAudio.ctx) return;
     var nowMs = Date.now();
     var waitStable = Math.max(0, PHONE_SOUND_STABLE_MS - (nowMs - recvAudio.stateChangedAt));
@@ -16443,6 +16475,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
   }
 
   function queuePhoneDone() {
+    if (state.videoMode) return;
     var s = state.session;
     var tag = s ? codeTagForSession(s.id) : '';
     var ctx = recvAudio.ctx;
@@ -16526,6 +16559,10 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
 
   function scheduleMissingHintCheck(s) {
     if (!s || state.complete) return;
+    if (state.videoMode) {
+      if (s.hintTimer) { clearTimeout(s.hintTimer); s.hintTimer = null; }
+      return;
+    }
     if (s.hintTimer) { clearTimeout(s.hintTimer); s.hintTimer = null; }
     if ((s.rounds || 0) < 1 || s.hintReady) return;
     var wait = Math.max(120, MISSING_HINT_QUIET_MS - (Date.now() - Math.max(s.lastNewAt || 0, s.roundAt || 0)));
@@ -16543,7 +16580,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
   }
 
   function scheduleSmallRoundFallback(s) {
-    if (!s || s.total > 8) return;
+    if (!s || s.total > 8 || state.videoMode) return;
     if (s.smallTimer) clearTimeout(s.smallTimer);
     s.smallTimer = setTimeout(function () {
       s.smallTimer = null;
@@ -16618,7 +16655,9 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       return;
     }
     panel.classList.add('show');
-    var roundText = (s.rounds || 0) > 1 ? ('已播完 ' + s.rounds + ' 轮') : '已播完一轮';
+    var roundText;
+    if (s.videoEnded) roundText = '视频已读完';
+    else roundText = (s.rounds || 0) > 1 ? ('已播完 ' + s.rounds + ' 轮') : '已播完一轮';
     $('missingTitle').textContent = roundText + '，还差 ' + missing.length + ' 帧（已收 ' + s.got + ' / ' + s.total + ' 帧）';
     $('missingList').textContent = '缺帧：' + formatFrameRanges(missing, '、', '–');
     var tag = codeTagForSession(s.id);
@@ -16628,9 +16667,11 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       var packet = buildMissingAcousticPacket(missing, s.total);
       var shownCode = codeForAcousticPacket(packet, tag);
       setFixCodeBlock($('fixCodeOut'), shownCode);
-      $('recvFixHint').textContent = (packet && packet.format === 1)
-        ? '精确缺帧码（和声音回传同一串）；全屏时直接打，不用点输入框。'
-        : '块位图码（和声音回传同一串）；全屏时直接打，不用点输入框。';
+      $('recvFixHint').textContent = s.videoEnded
+        ? '可重新选一段视频，或直接输入上方补码。'
+        : ((packet && packet.format === 1)
+          ? '精确缺帧码（和声音回传同一串）；全屏时直接打，不用点输入框。'
+          : '块位图码（和声音回传同一串）；全屏时直接打，不用点输入框。');
     } else {
       setFixCodeBlock($('fixCodeOut'), '');
       $('recvFixHint').textContent = '旧版会话不支持数字补帧码，请重新生成二维码。';
@@ -16650,7 +16691,9 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     }
     var progState = '';
     if (s && total && !state.complete && got < total) {
-      if ((s.rounds || 0) < 1) progState = ' · 正在扫第一轮';
+      if (s.videoEnded) progState = ' · 视频已读完，还差 ' + (total - got) + ' 帧';
+      else if (state.videoMode) progState = ' · 本地视频解码中';
+      else if ((s.rounds || 0) < 1) progState = ' · 正在扫第一轮';
       else if (!s.hintReady) progState = ' · 已过一轮，继续收新码';
       else progState = ' · 已播完一轮，还差 ' + (total - got) + ' 帧';
     }
@@ -16701,6 +16744,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       roundAt: 0,
       lastNewAt: nowMs,
       hintReady: false,
+      videoEnded: false,
       hintTimer: null,
       smallTimer: null
     };
@@ -16890,10 +16934,14 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
         off += s.chunks[j].length;
       }
       if (hex8(crc32(merged)) !== s.crc) {
+        var wasVideo = state.videoMode;
         state.session = null;
         state.complete = false;
+        if (wasVideo) stopCamera(true);
         updateProgress();
-        setRecvStatus('校验失败：数据不完整或被遮挡，请重新扫一轮。', 'error');
+        setRecvStatus(wasVideo
+          ? '视频读码校验失败：数据不完整或被遮挡，请重新录一段视频，或直接用二维码桥重新发送。'
+          : '校验失败：数据不完整或被遮挡，请重新扫一轮。', 'error');
         return;
       }
       var raw = pako.ungzip(merged);
@@ -16961,8 +17009,10 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       $('resultBox').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
       try { if (navigator.vibrate) navigator.vibrate(60); } catch (e) {}
     } catch (e) {
-      setRecvStatus('解码失败：' + (e && e.message ? e.message : e), 'error');
+      var wasVideoErr = state.videoMode;
       state.complete = false;
+      if (wasVideoErr) stopCamera(true);
+      setRecvStatus('解码失败：' + (e && e.message ? e.message : e), 'error');
     }
   }
 
@@ -17288,6 +17338,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     }).catch(function () {});
   }
   function onCameraSelectChange() {
+    if (state.videoMode) return;
     var sel = $('cameraSelect');
     var id = sel ? sel.value : '';
     saveCameraId(id);
@@ -17306,6 +17357,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     stopPhoneLoop();
     if (showIdle !== false) stopPhoneSources();
     cancelScheduledScan();
+    stopVideoFileScan();
     if (state.stream) {
       try { state.stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
       state.stream = null;
@@ -17412,12 +17464,334 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     });
   }
 
+  /* ---------- 本地视频逐帧读码（静音、不上传网络） ---------- */
+  function stopVideoFileScan() {
+    state.videoRunId++;
+    state.videoMode = false;
+    if (fileVideo) {
+      try { fileVideo.pause(); } catch (e) {}
+      try {
+        fileVideo.removeAttribute('src');
+        fileVideo.load();
+      } catch (e) {}
+      fileVideo.hidden = true;
+      fileVideo.muted = true;
+      fileVideo.volume = 0;
+    }
+    if (state.videoObjectUrl) {
+      try { URL.revokeObjectURL(state.videoObjectUrl); } catch (e) {}
+      state.videoObjectUrl = '';
+    }
+    if (video) video.style.visibility = '';
+    if ($('cameraPick')) $('cameraPick').style.display = '';
+    if (videoPickBtn) videoPickBtn.disabled = false;
+    if ($('scanBtn')) $('scanBtn').disabled = false;
+    updatePhoneSoundBtn();
+  }
+
+  function ensureVideoDecoder() {
+    return initZXing().then(function (zx) {
+      return probeZXing(zx);
+    }).catch(function (e) {
+      if (typeof jsQR === 'function') {
+        state.zxingBroken = true;
+        state.zxingError = errText(e);
+        return null;
+      }
+      throw e;
+    });
+  }
+
+  function waitForVideoMetadata(el) {
+    return new Promise(function (resolve, reject) {
+      if (el.readyState >= 2 && el.videoWidth > 0) { resolve(); return; }
+      if (el.error) { reject(new Error('浏览器无法解码这个视频格式（建议 MP4/H.264 或 WebM，避免 HEVC/H.265）')); return; }
+      var done = false;
+      var timer = setTimeout(function () {
+        if (done) return;
+        done = true;
+        cleanup();
+        reject(new Error('视频加载超时，请换一段较短的 MP4 视频'));
+      }, 20000);
+      function cleanup() {
+        clearTimeout(timer);
+        el.removeEventListener('loadedmetadata', onReady);
+        el.removeEventListener('loadeddata', onReady);
+        el.removeEventListener('error', onErr);
+      }
+      function onReady() {
+        if (done || !el.videoWidth) return;
+        done = true;
+        cleanup();
+        resolve();
+      }
+      function onErr() {
+        if (done) return;
+        done = true;
+        cleanup();
+        reject(new Error('浏览器无法解码这个视频格式（建议 MP4/H.264 或 WebM，避免 HEVC/H.265）'));
+      }
+      el.addEventListener('loadedmetadata', onReady);
+      el.addEventListener('loadeddata', onReady);
+      el.addEventListener('error', onErr);
+    });
+  }
+
+  function resolveVideoDuration(el) {
+    return new Promise(function (resolve) {
+      if (isFinite(el.duration) && el.duration > 0) { resolve(el.duration); return; }
+      var done = false;
+      var timer = setTimeout(function () { finish(0); }, 2500);
+      function finish(d) {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        el.removeEventListener('durationchange', onDur);
+        el.removeEventListener('timeupdate', onDur);
+        resolve(isFinite(el.duration) && el.duration > 0 ? el.duration : d);
+      }
+      function onDur() {
+        if (isFinite(el.duration) && el.duration > 0) finish(el.duration);
+      }
+      el.addEventListener('durationchange', onDur);
+      el.addEventListener('timeupdate', onDur);
+      try { el.currentTime = 1e101; } catch (e) { finish(0); }
+    });
+  }
+
+  function seekFileVideoTo(el, timeSec) {
+    return new Promise(function (resolve) {
+      var dur = isFinite(el.duration) && el.duration > 0 ? el.duration : 0;
+      var target = Math.max(0.001, timeSec);
+      if (dur && target >= dur) target = Math.max(0, dur - 0.001);
+      if (el.readyState >= 2 && Math.abs(el.currentTime - target) < 0.002) {
+        setTimeout(function () { resolve(true); }, 24);
+        return;
+      }
+      var done = false;
+      var timer = setTimeout(function () { finish(false); }, 2200);
+      function cleanup() {
+        clearTimeout(timer);
+        el.removeEventListener('seeked', onSeeked);
+        el.removeEventListener('error', onErr);
+      }
+      function finish(ok) {
+        if (done) return;
+        done = true;
+        cleanup();
+        resolve(ok);
+      }
+      function onSeeked() {
+        if (typeof requestAnimationFrame === 'function') {
+          requestAnimationFrame(function () { finish(true); });
+        } else {
+          finish(true);
+        }
+      }
+      function onErr() { finish(false); }
+      el.addEventListener('seeked', onSeeked);
+      el.addEventListener('error', onErr);
+      try { el.currentTime = target; } catch (e) { finish(false); }
+    });
+  }
+
+  async function decodeVideoFrame(el) {
+    var vw = el.videoWidth || 0;
+    var vh = el.videoHeight || 0;
+    if (!(vw > 0 && vh > 0)) return 0;
+    var maxSide = 1600;
+    var scale = Math.min(1, maxSide / Math.max(vw, vh));
+    var w = Math.max(1, Math.round(vw * scale));
+    var h = Math.max(1, Math.round(vh * scale));
+    if (state.canvas.width !== w || state.canvas.height !== h) {
+      state.canvas.width = w;
+      state.canvas.height = h;
+    }
+    state.ctx.drawImage(el, 0, 0, w, h);
+    var img = state.ctx.getImageData(0, 0, w, h);
+    var decodedAny = 0;
+    state.scanBatch = [];
+    try {
+      var opts = {
+        formats: ['QRCode'],
+        tryHarder: false,
+        tryRotate: false,
+        tryInvert: false,
+        tryDownscale: false,
+        isPure: false,
+        maxNumberOfSymbols: 12
+      };
+      var res = [];
+      if (state.zxing && !state.zxingBroken) {
+        try {
+          res = await state.zxing.readBarcodes(img, opts);
+        } catch (eZx) {
+          state.zxingBroken = true;
+          state.zxingError = errText(eZx);
+          res = [];
+        }
+      }
+      if (state.zxingBroken && typeof jsQR === 'function') {
+        // WASM 不可用时退回纯 JS 解码，和摄像头路径共用同一套回退逻辑
+        var okJs = tryJsQrFallback(img, w, h);
+        if (okJs) decodedAny++;
+      } else if (res && res.length) {
+        for (var i = 0; i < res.length; i++) {
+          var r = res[i];
+          if (r && r.isValid && r.bytes) {
+            handleDecodedBytes(r.bytes);
+            decodedAny++;
+          }
+          if (state.complete) break;
+        }
+      }
+    } finally {
+      if (state.scanBatch && state.scanBatch.length) flushScanBatch();
+      state.scanBatch = null;
+    }
+    return decodedAny;
+  }
+
+  function finishVideoFileScan(runId) {
+    if (runId !== state.videoRunId || !state.videoMode) return;
+    if (state.complete) {
+      stopCamera(false);
+      return;
+    }
+    var s = state.session;
+    if (s && s.total) {
+      s.videoEnded = true;
+      if ((s.rounds || 0) < 1) {
+        s.rounds = 1;
+        s.roundAt = Date.now();
+      }
+      s.hintReady = true;
+      stopCamera(true);
+      updateProgress();
+      var miss = s.total - s.got;
+      if (miss > 0) {
+        setRecvStatus('视频读码结束：已收 ' + s.got + ' / ' + s.total + ' 帧，还差 ' + miss
+          + ' 帧。可重新选一段视频，或直接输入下方补码。', 'error');
+      }
+    } else {
+      stopCamera(true);
+      updateProgress();
+      setRecvStatus('视频里没有识别到二维码。请换一段更清晰、二维码铺满画面的短视频再试。', 'error');
+    }
+  }
+
+  async function scanVideoFrames(runId, el, duration) {
+    var stepMs = 80;
+    var totalMs = Math.max(1, duration * 1000);
+    var posMs = 0;
+    var lastUi = 0;
+    var decodedFrames = 0;
+    while (posMs <= totalMs + 0.5) {
+      if (runId !== state.videoRunId || !state.videoMode || state.complete) return;
+      var tSec = Math.min(Math.max(0.001, duration - 0.001), Math.max(0.001, posMs / 1000));
+      var ok = await seekFileVideoTo(el, tSec);
+      if (runId !== state.videoRunId || !state.videoMode || state.complete) return;
+      if (ok) {
+        var got = await decodeVideoFrame(el);
+        if (got > 0) decodedFrames++;
+        if (state.complete) return;
+      }
+      var now = performance.now();
+      if (now - lastUi > 180) {
+        lastUi = now;
+        var s = state.session;
+        var prog = (s && s.total) ? (' · 已收 ' + s.got + ' / ' + s.total + ' 帧') : '';
+        var curSec = Math.min(duration, posMs / 1000);
+        setRecvStatus('本地视频读码中（静音） · ' + curSec.toFixed(1) + ' / ' + duration.toFixed(1)
+          + ' 秒' + prog + ' · 解码帧 ' + decodedFrames);
+      }
+      if (posMs >= totalMs) break;
+      posMs += stepMs;
+    }
+    // 有些视频最后一帧二维码只出现在结尾，补抽结尾一帧
+    if (runId === state.videoRunId && state.videoMode && !state.complete) {
+      var endOk = await seekFileVideoTo(el, Math.max(0.001, duration - 0.02));
+      if (endOk && runId === state.videoRunId && state.videoMode && !state.complete) {
+        await decodeVideoFrame(el);
+      }
+    }
+    if (runId !== state.videoRunId || !state.videoMode || state.complete) return;
+    finishVideoFileScan(runId);
+  }
+
+  function startVideoFileScan(file) {
+    if (!file || !fileVideo) return;
+    resetReceive();
+    var runId = ++state.videoRunId;
+    state.videoMode = true;
+    state.scanning = true;
+    state.starting = false;
+    state.complete = false;
+    state.scanBusy = false;
+    state.scanCount = 0;
+    state.missStreak = 0;
+    state.lastDiagAt = 0;
+    state.lastScanError = '';
+    stopPhoneLoop();
+    stopPhoneSources();
+    if ($('phoneSoundBtn')) $('phoneSoundBtn').disabled = true;
+    if (videoPickBtn) videoPickBtn.disabled = true;
+    if ($('scanBtn')) {
+      $('scanBtn').disabled = true;
+      $('scanBtn').textContent = '视频读码中…';
+    }
+    if ($('cameraIdle')) $('cameraIdle').classList.add('hidden');
+    if ($('cameraPick')) $('cameraPick').style.display = 'none';
+    if ($('scanGuide')) $('scanGuide').classList.remove('show');
+    if (video) video.style.visibility = 'hidden';
+    fileVideo.hidden = false;
+    fileVideo.muted = true;
+    fileVideo.defaultMuted = true;
+    fileVideo.volume = 0;
+    fileVideo.setAttribute('playsinline', '');
+    state.videoObjectUrl = URL.createObjectURL(file);
+    fileVideo.src = state.videoObjectUrl;
+    try { fileVideo.load(); } catch (e) {}
+    updatePhoneSoundBtn();
+    var sizeMb = (file.size / (1024 * 1024)).toFixed(1);
+    setRecvStatus('正在读取本地视频 ' + (file.name || 'video') + '（' + sizeMb + ' MB）· 静音解码，不播放声音，不上传网络');
+    ensureVideoDecoder().then(function () {
+      if (runId !== state.videoRunId || !state.videoMode) return null;
+      setRecvStatus('正在解析视频信息…（静音解码，不播放声音）');
+      return waitForVideoMetadata(fileVideo);
+    }).then(function () {
+      if (runId !== state.videoRunId || !state.videoMode) return null;
+      return resolveVideoDuration(fileVideo);
+    }).then(async function (dur) {
+      if (runId !== state.videoRunId || !state.videoMode) return;
+      if (!dur || !isFinite(dur)) throw new Error('读不到视频时长，请换一段 MP4（H.264）视频');
+      await scanVideoFrames(runId, fileVideo, dur);
+    }).catch(function (err) {
+      if (runId !== state.videoRunId || !state.videoMode) return;
+      stopCamera(true);
+      updateProgress();
+      setRecvStatus('视频读码失败：' + errText(err), 'error');
+    });
+  }
+
   $('scanBtn').addEventListener('click', function () {
+    if (state.videoMode) return;
     if (state.scanning || state.starting) return;
     ensurePhoneAudioGesture();
     if (state.complete) resetReceive();
     startCamera();
   });
+  if (videoPickBtn && videoFileInput) {
+    videoPickBtn.addEventListener('click', function () {
+      if (state.videoMode) return;
+      videoFileInput.click();
+    });
+    videoFileInput.addEventListener('change', function () {
+      var f = videoFileInput.files && videoFileInput.files[0];
+      try { videoFileInput.value = ''; } catch (e) {}
+      if (f) startVideoFileScan(f);
+    });
+  }
   $('cameraSelect').addEventListener('change', onCameraSelectChange);
   if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) {
     navigator.mediaDevices.addEventListener('devicechange', refreshCameraList);
@@ -17439,6 +17813,9 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
 
   function resetReceive() {
     stopCamera(true);
+    if (videoFileInput) {
+      try { videoFileInput.value = ''; } catch (e) {}
+    }
     recvAudio.nextFreeAt = 0;
     recvAudio.lastEmitAt = 0;
     recvAudio.lastBitmap = -1;
