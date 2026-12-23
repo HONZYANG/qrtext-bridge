@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' blob: data:; media-src blob: data:; connect-src 'none'; font-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; worker-src 'self'; manifest-src 'self'">
-<title>二维码文本桥 · 离线扫码端 · v2.0-beta5</title>
+<title>二维码文本桥 · 离线扫码端 · v2.0-beta6</title>
 
 <meta name="theme-color" content="#0b1220">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -521,8 +521,9 @@
   }
   .play-stage:fullscreen .play-phase,
   .play-stage:fullscreen .fix-row,
-  .play-stage:fullscreen .fs-exit {
-    transition: opacity .18s ease, transform .18s ease, visibility 0s linear 0s;
+  .play-stage:fullscreen .fs-exit,
+  .play-stage:fullscreen .fs-map-btn {
+    transition: opacity .24s cubic-bezier(.22,.8,.24,1), transform .24s cubic-bezier(.22,.8,.24,1), visibility 0s linear 0s;
   }
   /* 放大后自动隐藏上下黑边，把整块屏幕让给二维码；点一下屏幕黑边再出来 */
   .play-stage:fullscreen.chrome-hidden .qr-wrap {
@@ -541,16 +542,18 @@
   }
   .play-stage:fullscreen.chrome-hidden .play-phase,
   .play-stage:fullscreen.chrome-hidden .fix-row,
-  .play-stage:fullscreen.chrome-hidden .fs-exit {
+  .play-stage:fullscreen.chrome-hidden .fs-exit,
+  .play-stage:fullscreen.chrome-hidden .fs-map-btn {
     opacity: 0;
     visibility: hidden;
     pointer-events: none;
-    transition: opacity .18s ease, transform .18s ease, visibility 0s linear .18s;
+    transition: opacity .24s cubic-bezier(.22,.8,.24,1), transform .24s cubic-bezier(.22,.8,.24,1), visibility 0s linear .24s;
   }
   .play-stage:fullscreen.chrome-hidden .play-phase { transform: translateY(-100%); }
   .play-stage:fullscreen.chrome-hidden .fix-row { transform: translateY(100%); }
   .play-stage:fullscreen #qrCanvas { border-radius: 0; box-shadow: none; max-width: none; max-height: none; flex: 0 0 auto; will-change: transform; }
-  .play-stage:fullscreen .fs-exit {
+  .play-stage:fullscreen .fs-exit,
+  .play-stage:fullscreen .fs-map-btn {
     display: block;
     position: static;
     top: auto;
@@ -563,7 +566,9 @@
     background: transparent;
     color: #c7d6ea;
     font-size: 13px;
+    cursor: pointer;
   }
+  .play-stage:fullscreen .fs-map-btn { border-color: rgba(69,214,194,.55); color: #bff6ee; }
   .mobile-only { display: none; }
   /* 手机/窄屏全屏发送：QR 区自动占满剩余高度，补码栏自动换行，退出按钮始终可见 */
   @media (max-width: 900px) {
@@ -635,11 +640,11 @@
       line-height: 1.35;
     }
     .play-stage:fullscreen .fix-row .status:empty { display: none; }
-    .play-stage:fullscreen .fs-exit {
+    .play-stage:fullscreen .fs-exit,
+    .play-stage:fullscreen .fs-map-btn {
       display: block;
       position: fixed;
       top: calc(4px + env(safe-area-inset-top, 0px));
-      right: calc(8px + env(safe-area-inset-right, 0px));
       z-index: 60;
       opacity: .96;
       min-height: 40px;
@@ -653,6 +658,12 @@
       font-weight: 600;
       box-shadow: 0 4px 16px rgba(0, 0, 0, .28);
     }
+    .play-stage:fullscreen .fs-exit { right: calc(8px + env(safe-area-inset-right, 0px)); }
+    .play-stage:fullscreen .fs-map-btn {
+      right: calc(100px + env(safe-area-inset-right, 0px));
+      border-color: rgba(69, 214, 194, .75);
+      color: #c9fff8;
+    }
   }
 
   .fm-region { background: #45d6c2; }
@@ -663,25 +674,26 @@
   .region-summary { margin-left:6px; color:var(--muted); font-size:12px; font-weight:400; font-variant-numeric:tabular-nums; }
   .region-btns { display:flex; gap:7px; flex-wrap:wrap; }
   .region-panel .frame-map-wrap { margin-top:8px; }
-  .region-modal { position:fixed; inset:0; z-index:300; display:flex; background:#060c16; padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px); }
-  .region-editor { width:100%; height:100%; min-height:0; display:flex; flex-direction:column; background:#081120; }
-  .region-editor-top { flex:0 0 auto; display:flex; flex-wrap:wrap; gap:8px 10px; align-items:center; justify-content:space-between; padding:10px 12px; border-bottom:1px solid var(--line); }
-  .region-editor-title { color:#eef4ff; font-size:14px; font-weight:700; }
-  .region-editor-info { margin-left:8px; color:var(--muted); font-size:12px; font-weight:400; font-variant-numeric:tabular-nums; }
-  .region-tools { display:flex; flex-wrap:wrap; gap:7px; }
-  .region-editor-viewport { position:relative; flex:1 1 auto; min-height:0; overflow:hidden; background:#081120; touch-action:none; user-select:none; -webkit-user-select:none; }
-  #regionEditorCanvas { position:absolute; inset:0; width:100%; height:100%; display:block; touch-action:none; user-select:none; -webkit-user-select:none; }
-  .region-editor-bottom { flex:0 0 auto; display:flex; flex-wrap:wrap; gap:8px 10px; align-items:center; justify-content:space-between; padding:8px 12px calc(8px + env(safe-area-inset-bottom,0px)); border-top:1px solid var(--line); background:#07111f; }
-  .region-editor-hint { flex:1 1 240px; min-width:0; color:var(--muted); font-size:12px; line-height:1.45; }
-  .region-editor-actions { display:flex; flex-wrap:wrap; gap:7px; }
-  html.region-editor-open, body.region-editor-open { overflow:hidden; }
+  #senderFrameMap { margin:0 auto; touch-action:none; user-select:none; -webkit-user-select:none; cursor:crosshair; }
+  .region-inline-foot { display:flex; flex-wrap:wrap; align-items:center; gap:8px 10px; margin-top:8px; }
+  .region-inline-hint { flex:1 1 220px; min-width:0; color:var(--muted); font-size:12px; line-height:1.45; }
+  .region-inline-actions { display:flex; flex-wrap:wrap; gap:7px; }
+  .region-map-modal { position:fixed; inset:0; z-index:320; display:flex; align-items:center; justify-content:center; background:rgba(3,7,14,.72); padding:max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)); box-sizing:border-box; }
+  .region-map-modal[hidden] { display:none; }
+  .region-map-popup { width:min(94vw, 520px); max-height:94dvh; display:flex; flex-direction:column; gap:8px; padding:12px; border:1px solid var(--line); border-radius:16px; background:#081120; box-shadow:0 18px 60px rgba(0,0,0,.55); box-sizing:border-box; overflow:auto; }
+  .region-popup-head { display:flex; align-items:flex-start; justify-content:space-between; gap:10px; }
+  .region-popup-title { color:#eef4ff; font-size:14.5px; font-weight:700; line-height:1.4; }
+  .region-popup-info { display:block; margin-top:3px; color:var(--muted); font-size:12px; font-weight:400; font-variant-numeric:tabular-nums; }
+  .region-popup-map { padding:6px; border:1px solid var(--line); border-radius:10px; background:#0c1627; overflow:auto; }
+  #regionModalMap { display:block; margin:0 auto; touch-action:none; user-select:none; -webkit-user-select:none; cursor:crosshair; }
+  .region-popup-hint { color:var(--muted); font-size:12px; line-height:1.45; }
+  .region-popup-actions { display:flex; flex-wrap:wrap; gap:7px; justify-content:flex-end; }
+  body.region-map-open { overflow:hidden; }
   @media (max-width: 600px) {
-    .region-editor-top { padding:8px 10px; }
-    .region-editor-title { font-size:13px; }
-    .region-tools .btn { padding:7px 10px; font-size:12.5px; }
-    .region-editor-hint { flex-basis:100%; }
-    .region-editor-actions { width:100%; }
-    .region-editor-actions .btn { flex:1 1 auto; padding:9px 8px; font-size:13px; }
+    .region-map-popup { padding:10px; width:min(96vw, 520px); }
+    .region-popup-actions .btn { flex:1 1 auto; padding:9px 8px; font-size:13px; }
+    .region-inline-actions { width:100%; }
+    .region-inline-actions .btn { flex:1 1 auto; padding:9px 8px; font-size:13px; }
   }
 
   /* 接收端 */
@@ -736,21 +748,19 @@
   }
   .camera-idle.hidden { display: none; }
   .camera-pick {
-    position: absolute;
-    top: 8px;
-    left: 8px;
-    z-index: 20;
-    display: flex;
+    position: relative;
+    display: inline-flex;
     align-items: center;
     gap: 6px;
-    padding: 4px 7px;
+    margin-top: 7px;
+    padding: 4px 8px;
     border-radius: 10px;
-    background: rgba(5, 10, 18, .76);
+    background: rgba(13, 22, 38, .92);
     border: 1px solid rgba(255, 255, 255, .16);
     color: #dbe7ff;
     font-size: 12px;
     line-height: 1.2;
-    max-width: calc(100% - 16px);
+    max-width: 100%;
   }
   .camera-pick select {
     padding: 4px 6px;
@@ -780,26 +790,26 @@
   .scan-guide {
     display: none;
     position: absolute;
-    inset: 6%;
-    border: 2px solid rgba(69, 214, 194, .88);
-    border-radius: 10px;
+    inset: 5%;
+    border: 0;
+    border-radius: 0;
     pointer-events: none;
-    box-shadow: 0 0 0 999px rgba(0, 0, 0, .12);
+    background:
+      linear-gradient(#45d6c2,#45d6c2) left top / 22px 2px no-repeat,
+      linear-gradient(#45d6c2,#45d6c2) left top / 2px 22px no-repeat,
+      linear-gradient(#45d6c2,#45d6c2) right top / 22px 2px no-repeat,
+      linear-gradient(#45d6c2,#45d6c2) right top / 2px 22px no-repeat,
+      linear-gradient(#45d6c2,#45d6c2) left bottom / 22px 2px no-repeat,
+      linear-gradient(#45d6c2,#45d6c2) left bottom / 2px 22px no-repeat,
+      linear-gradient(#45d6c2,#45d6c2) right bottom / 22px 2px no-repeat,
+      linear-gradient(#45d6c2,#45d6c2) right bottom / 2px 22px no-repeat;
+    filter: drop-shadow(0 0 3px rgba(69,214,194,.5));
   }
   .scan-guide.show { display: block; }
-  .scan-guide span {
-    position: absolute;
-    left: 50%;
-    top: 8px;
-    transform: translateX(-50%);
-    background: rgba(5, 10, 18, .82);
-    color: #dff9f5;
-    font-size: 12px;
-    line-height: 1.3;
-    padding: 4px 8px;
-    border-radius: 6px;
-    white-space: nowrap;
-  }
+  .scan-guide span { display: none; }
+  .cam-shrink-btn { display: none !important; }
+  .recv-more-btn { display: none !important; }
+  #cameraBox { margin-left: auto; margin-right: auto; }
   .progress-wrap { margin: 13px 0 10px; }
   .progress-label {
     display: flex;
@@ -830,7 +840,7 @@
     border-radius: 10px;
     background: #0c1627;
   }
-  .frame-map { display: block; width: 100%; height: 0; }
+  .frame-map { display: block; width: 100%; height: 0; margin: 0 auto; }
   .parity-map-row {
     display: flex;
     align-items: center;
@@ -947,6 +957,87 @@
     #panelSend .dropzone { padding: 20px 12px; }
     #panelSend .actions .btn.primary { width: 100%; min-height: 48px; font-size: 16px; }
   }
+  /* 手机竖屏扫码：取景放大但给进度/补码/主按钮留出一屏空间 */
+  @media (max-width: 760px) and (orientation: portrait) {
+    body.recv-scanning .top { display: none; }
+    body.recv-scanning .app { padding: 6px 8px 14px; }
+    body.recv-scanning .tabs { margin-bottom: 6px; }
+    body.recv-scanning .tab { padding-top: 7px; padding-bottom: 7px; }
+    body.recv-scanning .footer-note { display: none; }
+    body.recv-scanning #panelRecv { padding: 8px; border-radius: 12px; }
+    body.recv-scanning #panelRecv > h2,
+    body.recv-scanning #panelRecv > .hint { display: none; }
+    body.recv-scanning .receiver-grid { gap: 6px; }
+    body.recv-scanning .receiver-grid > div:nth-child(2) { display: none; }
+    body.recv-scanning .camera-box {
+      width: auto;
+      max-width: 100%;
+      max-height: 46dvh;
+      aspect-ratio: var(--cam-ratio, 3 / 4);
+      border-radius: 12px;
+      cursor: zoom-in;
+    }
+    body.recv-scanning.cam-expanded .camera-box { cursor: zoom-out; }
+    body.recv-scanning #video { object-fit: cover; }
+    body.recv-scanning .camera-pick,
+    body.recv-scanning .sound-settings,
+    body.recv-scanning #videoPickBtn,
+    body.recv-scanning #scanBtn { display: none; }
+    body.recv-scanning .recv-more-btn { display: inline-flex !important; align-items: center; justify-content: center; }
+    body.recv-scanning.more-open .camera-pick { display: inline-flex; }
+    body.recv-scanning.more-open .sound-settings { display: flex; }
+    body.recv-scanning.more-open #videoPickBtn { display: inline-flex; }
+    body.recv-scanning .progress-wrap { margin: 4px 0 4px; }
+    body.recv-scanning .progress-label { font-size: 12px; margin-bottom: 3px; }
+    body.recv-scanning .progress-track { height: 6px; }
+    body.recv-scanning .frame-map-wrap { margin-top: 3px; padding: 3px; border-radius: 8px; }
+    body.recv-scanning .frame-map-legend { display: none; }
+    body.recv-scanning .parity-map-row { margin-top: 3px; padding-top: 3px; font-size: 10px; }
+    body.recv-scanning .missing-panel { margin-top: 3px; padding: 6px 8px 7px; border-radius: 10px; }
+    body.recv-scanning .missing-title { font-size: 11.5px; line-height: 1.25; }
+    body.recv-scanning .missing-list { margin-top: 1px; font-size: 10.5px; line-height: 1.25; }
+    body.recv-scanning .fix-code-label { margin-top: 3px; font-size: 10px; line-height: 1.3; }
+    body.recv-scanning .fix-code-view { margin-top: 2px; padding: 3px 6px; font-size: 18px; line-height: 1.2; }
+    body.recv-scanning .fix-hint { display: none; }
+    body.recv-scanning .receive-actions { margin-top: 5px; gap: 6px; }
+    body.recv-scanning .receive-actions .btn { min-height: 40px; padding: 7px 10px; font-size: 13px; }
+    body.recv-scanning .receive-status { display: none; }
+    body.recv-scanning.more-open .sound-settings { margin-top: 5px; }
+    body.cam-expanded .camera-box {
+      position: fixed !important;
+      inset: 0 !important;
+      z-index: 380;
+      width: 100vw !important;
+      height: 100dvh !important;
+      max-width: none !important;
+      max-height: none !important;
+      aspect-ratio: auto !important;
+      border: 0 !important;
+      border-radius: 0 !important;
+      background: #000;
+    }
+    body.cam-expanded #video { object-fit: contain; width: 100%; height: 100%; }
+    body.cam-expanded .scan-guide { display: none; }
+    body.cam-expanded .cam-shrink-btn {
+      display: inline-flex !important;
+      position: fixed;
+      left: 50%;
+      bottom: calc(18px + env(safe-area-inset-bottom, 0px));
+      transform: translateX(-50%);
+      z-index: 390;
+      background: rgba(7,17,31,.9);
+      color: #fff;
+      border: 1px solid rgba(255,255,255,.55);
+      border-radius: 10px;
+      padding: 9px 14px;
+      font-size: 14px;
+    }
+  }
+
+  @media (max-width: 760px) and (orientation: portrait) and (max-height: 720px) {
+    body.recv-scanning .fix-code-label { display: none; }
+  }
+
   /* 手机横屏：左边取景、右边横排大号数字补帧码，一眼同时看全 */
   @media (orientation: landscape) and (max-height: 600px) {
     .app {
@@ -968,6 +1059,15 @@
     }
     .receiver-grid > div:first-child { display: contents; }
     .receiver-grid > div:nth-child(2) { display: none; }
+    .camera-pick {
+      position: fixed;
+      left: max(10px, env(safe-area-inset-left));
+      top: 10px;
+      z-index: 30;
+      margin-top: 0;
+      padding: 4px 7px;
+      background: rgba(5, 10, 18, .78);
+    }
     .camera-box {
       grid-column: 1;
       grid-row: 1 / 5;
@@ -977,6 +1077,8 @@
       align-self: center;
     }
     .progress-wrap { grid-column: 2; grid-row: 1; margin: 0; align-self: end; }
+    .frame-map-wrap { padding: 3px; border-radius: 8px; }
+    .frame-map-legend { display: none; }
     .progress-label { margin-bottom: 3px; font-size: 12px; }
     .progress-track { height: 6px; }
     .missing-panel {
@@ -1031,7 +1133,7 @@
 <div class="app">
   <header class="top">
     <div class="brand">
-      <h1>二维码文本桥 <span class="ver-badge">v2.0-beta5</span></h1>
+      <h1>二维码文本桥 <span class="ver-badge">v2.0-beta6</span></h1>
       <span class="pwa-badge" id="pwaBadge">正在准备离线包…</span>
       <p>把文字、图片或文件放到一端，用摄像头取走。支持一页多码（最多 8 码/页）动态轮播，局域网离线可用、不装软件。</p>
     </div>
@@ -1167,29 +1269,54 @@
         <span class="mic-level" id="micLevel" title="麦克风实时电平">电平 --</span>
         <button class="btn small" id="fixBtn" type="button">补扫缺帧</button>
         <span class="status" id="fixStatus"></span>
+        <button class="fs-map-btn" id="fsMapBtn" type="button" title="打开帧盘面选区">帧盘面</button>
         <button class="fs-exit" id="fsExitBtn" type="button" title="退出全屏 (Esc)">退出全屏</button>
       </div>
-      <div class="fix-hint">“听音：开”时电脑麦克风会听手机发出的回传音，自动补播缺帧；手输补码时数字码只打数字和 + -，字母码只打 A–Z（大小写均可，O 和 0、I 和 1 可通用），不要混输。全屏二维码区可用双指缩放、单指拖动查看局部；放大后上下栏会自动隐藏，点一下屏幕可叫回，过几秒再自动收起。电脑全屏时输入框在底部并自动聚焦，手机全屏不会自动弹键盘，点输入框再输入。</div>
+      <div class="fix-hint">“听音：开”时电脑麦克风会听手机发出的回传音，自动补播缺帧；手输补码时数字码只打数字和 + -，字母码只打 A–Z（大小写均可，O 和 0、I 和 1 可通用），不要混输。全屏二维码区可用双指缩放、单指拖动查看局部；二维码放大超出边界后上下栏会立即平滑收起，点一下屏幕可叫回，过几秒再自动收起。电脑全屏时输入框在底部并自动聚焦，手机全屏不会自动弹键盘，点输入框再输入。</div>
       <div class="qr-wrap">
         <canvas id="qrCanvas" aria-label="动态二维码"></canvas>
+      </div>
+      <div class="region-map-modal" id="regionModal" hidden>
+        <div class="region-map-popup" role="dialog" aria-modal="true" aria-label="帧盘面选区">
+          <div class="region-popup-head">
+            <div class="region-popup-title">帧盘面选区<span class="region-popup-info" id="regionEditInfo">尚未画框</span></div>
+            <button class="btn small ghost" id="regionModalClose" type="button">关闭</button>
+          </div>
+          <div class="region-popup-map">
+            <canvas id="regionModalMap" aria-label="帧盘面选区：矩形内完整包住的帧才选中"></canvas>
+          </div>
+          <div class="region-popup-hint">空白处拖动画新框；框内拖动整体移动；拖四角/四边缩放。松手自动吸附整格，改完点“应用选区”。</div>
+          <div class="region-popup-actions">
+            <button class="btn small ghost" id="regionDeleteBtn" type="button" disabled>删除选中框</button>
+            <button class="btn small ghost" id="regionClearAllBtn" type="button">清空草稿</button>
+            <button class="btn small ghost" id="regionCancelBtn" type="button">取消</button>
+            <button class="btn small primary" id="regionApplyBtn" type="button" disabled>应用选区</button>
+          </div>
+        </div>
       </div>
     </section>
     <div class="region-panel" id="regionPanel" hidden>
       <div class="region-head">
         <div class="region-title">帧盘面选区 <span class="region-summary" id="regionSummary">未圈选 · 播放全部</span></div>
         <div class="region-btns">
-          <button class="btn small" id="regionEditBtn" type="button">放大圈选</button>
           <button class="btn small ghost" id="regionClearBtn" type="button">清除选区</button>
         </div>
       </div>
       <div class="frame-map-wrap">
-        <canvas class="frame-map" id="senderFrameMap" aria-label="发送端帧盘面图：青=选区，灰=未选，黄框=当前页"></canvas>
+        <canvas class="frame-map" id="senderFrameMap" aria-label="发送端帧盘面图：空白处拖动画新框，框内拖动移动，拖边角缩放；青=选区，灰=未选，黄框=当前页"></canvas>
       </div>
       <div class="frame-map-legend">
         <span><i class="fm-swatch fm-region"></i>选区</span>
         <span><i class="fm-swatch fm-gray"></i>未选 / 未圈</span>
         <span><i class="fm-swatch fm-pointer"></i>当前页</span>
-        <span>可与补码、听音补帧并用；补帧优先，退出补帧后回到选区</span>
+        <span>与接收端盘面同形状、同顺序；可直接在盘面上画框</span>
+      </div>
+      <div class="region-inline-foot">
+        <span class="region-inline-hint" id="regionInlineHint">空白处拖动画新框；框内拖动整体移动；拖四角/四边缩放；松手吸附整格。</span>
+        <div class="region-inline-actions">
+          <button class="btn small ghost" id="regionDeleteMainBtn" type="button" disabled>删除选中框</button>
+          <button class="btn small primary" id="regionApplyMainBtn" type="button" disabled>应用选区</button>
+        </div>
       </div>
     </div>
     <p class="hint" style="margin:14px 0 0;">二维码会循环播放，顶部会标明当前是“数据页”还是“校验页”；校验页只在漏页时用于自动补回，全部扫齐会直接完成，不用等校验页。手机端读到“已收齐”为止。截图/小字优先选“截图无损 PNG”；一页 6/8 码时手机横屏扫整页更快。</p>
@@ -1201,18 +1328,19 @@
     <p class="hint">点击“打开摄像头”，把手机对准电脑屏幕上的二维码，读到全部帧后会自动还原文字或图片。解码只在手机本地进行。</p>
     <div class="receiver-grid">
       <div>
-        <div class="camera-box">
+        <div class="camera-box" id="cameraBox">
           <video id="video" playsinline muted webkit-playsinline></video>
           <video id="fileVideo" playsinline muted webkit-playsinline preload="auto" hidden></video>
-          <div class="scan-guide" id="scanGuide"><span>横屏让整页二维码铺满画面</span></div>
+          <div class="scan-guide" id="scanGuide"><span>把整页二维码放进取景框</span></div>
           <div class="camera-idle" id="cameraIdle">
             <div class="big-icon">▣</div>
             <div>摄像头尚未开启<br>点击下方“开始扫描”授权摄像头</div>
           </div>
-          <div class="camera-pick" id="cameraPick">
-            <label for="cameraSelect">镜头</label>
-            <select id="cameraSelect" title="选择摄像头；若默认是长焦、要跑很远才能扫，换主摄/广角"><option value="">自动（后置）</option></select>
-          </div>
+          <button class="btn small ghost cam-shrink-btn" id="camShrinkBtn" type="button">退出放大取景</button>
+        </div>
+        <div class="camera-pick" id="cameraPick">
+          <label for="cameraSelect">镜头</label>
+          <select id="cameraSelect" title="选择摄像头；若默认是长焦、要跑很远才能扫，换主摄/广角"><option value="">自动（后置）</option></select>
         </div>
         <div class="progress-wrap">
           <div class="progress-label">
@@ -1248,6 +1376,7 @@
           <input type="file" id="videoFile" accept="video/*" hidden>
           <button class="btn ghost" id="resetBtn" type="button">重新接收</button>
           <button class="btn small ghost" id="phoneSoundBtn" type="button">回传音：关</button>
+          <button class="btn small ghost recv-more-btn" id="recvMoreBtn" type="button">更多设置</button>
         </div>
         <div class="sound-settings" id="soundSettings">
           <label>回传速度
@@ -1274,7 +1403,7 @@
           <li>支持电脑端一页排 1 / 2 / 4 / 6 个二维码；把整页都放进画面即可，一次可同时读出多张码。</li>
       <li>摄像头垃圾、码点看不清时：发送端选“单码 / 2 码页”＋“超低密度 / 极限粗码”。码会明显变大变稀疏，但总帧数更多、一轮更久；往中间档调直到能稳定识别。</li>
           <li>多码极速页建议手机横屏、离屏幕近一点，让整页二维码铺满取景框。</li>
-          <li>若安卓默认调到长焦镜头、要跑很远才能扫，点取景框左上角“镜头”换主摄/广角；选择会自动记住。</li>
+          <li>若安卓默认调到长焦镜头、要跑很远才能扫，点取景框下方“镜头”换主摄/广角；选择会自动记住。</li>
           <li>若某一页比较糊，轻轻前后移动手机重新对焦；漏掉的帧会在下一轮补上。缺帧补码从扫码开始就实时显示并随进度更新，不用等第一轮播完。盘面图下方会单独显示校验页进度；校验页只在有缺页时用于自动补回，全部扫齐会直接完成，不用等它播完。</li>
           <li>电脑端或手机端都可以点“上传视频读码”：选一段本地录好的二维码视频逐帧解码，不上传网络；视频保持静音不播放声音，回传音在视频读码时强制关闭。</li>
           <li>回传音每次打开页面默认关闭，不自动响；点“回传音”开启后会立刻先发一次当前缺帧，不用等第一轮或稳定窗口。回传速度默认“稳妥”，电脑识别不出时先把手机音量调大，再依次试“标准 / 稳妥 / 极稳”；环境很好才用“极速”。只回传缺帧信息，不含正文。</li>
@@ -1307,30 +1436,6 @@
   </section>
 
   <div class="footer-note">数据只在设备本地处理 · 页面本身不包含上传接口 · 建议在专用设备上使用</div>
-</div>
-<div class="region-modal" id="regionModal" hidden>
-  <div class="region-editor" role="dialog" aria-modal="true" aria-label="放大圈选帧盘面">
-    <div class="region-editor-top">
-      <div class="region-editor-title">放大圈选 <span class="region-editor-info" id="regionEditInfo">尚未画框</span></div>
-      <div class="region-tools">
-        <button class="btn small on" id="regionModeAdjust" type="button">调整 / 移动</button>
-        <button class="btn small ghost" id="regionModeDraw" type="button">＋ 画新框</button>
-        <button class="btn small ghost" id="regionZoomFit" type="button">全图</button>
-      </div>
-    </div>
-    <div class="region-editor-viewport" id="regionEditorViewport">
-      <canvas id="regionEditorCanvas" aria-label="放大帧盘面：矩形内完整包住的帧才选中"></canvas>
-    </div>
-    <div class="region-editor-bottom">
-      <span class="region-editor-hint" id="regionEditorHint">拖框内移动，拖四角/四边缩放；拖空白处移动画面；双指缩放，滚轮缩放。</span>
-      <div class="region-editor-actions">
-        <button class="btn small ghost" id="regionDeleteBtn" type="button" disabled>删除选中框</button>
-        <button class="btn small ghost" id="regionClearAllBtn" type="button">清除全部</button>
-        <button class="btn small ghost" id="regionCancelBtn" type="button">取消</button>
-        <button class="btn small primary" id="regionApplyBtn" type="button" disabled>应用选区</button>
-      </div>
-    </div>
-  </div>
 </div>
 <div class="toast" id="toast"></div>
 
@@ -15513,9 +15618,140 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
   var playView = { scale: 1, panX: 0, panY: 0, chromeHidden: false, frozenW: 0, frozenH: 0, offsetX: 0, offsetY: 0 };
   var playChromeTimer = 0;
   var PLAY_CHROME_AUTO_HIDE_MS = 3200;
+  var playMapPopupOpen = false;
+
+  /* ---------- 手机扫码 / 手机全屏播放期间保持屏幕常亮 ---------- */
+  var screenWake = {
+    want: false, pending: false, sentinel: null, retryTimer: 0,
+    fallbackVideo: null, fallbackStream: null, fallbackCanvas: null, fallbackTimer: 0
+  };
+  function nativeKeepScreenOn(on) {
+    try {
+      if (window.QTBAndroid && typeof window.QTBAndroid.setKeepScreenOn === 'function') {
+        window.QTBAndroid.setKeepScreenOn(!!on);
+      }
+    } catch (e) {}
+  }
+  function screenWakeNeeded() {
+    if (state && state.scanning && !state.complete) return true;
+    return !!(play && play.running && document.fullscreenElement === $('playStage'));
+  }
+  function stopWakeFallback() {
+    if (screenWake.fallbackTimer) { clearInterval(screenWake.fallbackTimer); screenWake.fallbackTimer = 0; }
+    if (screenWake.fallbackVideo) {
+      try { screenWake.fallbackVideo.pause(); } catch (e) {}
+      try { screenWake.fallbackVideo.srcObject = null; } catch (e) {}
+      try { screenWake.fallbackVideo.remove(); } catch (e) {}
+      screenWake.fallbackVideo = null;
+    }
+    if (screenWake.fallbackStream) {
+      try { screenWake.fallbackStream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
+      screenWake.fallbackStream = null;
+    }
+    screenWake.fallbackCanvas = null;
+  }
+  function startWakeFallback() {
+    if (screenWake.fallbackVideo) {
+      try { var p0 = screenWake.fallbackVideo.play(); if (p0 && p0.catch) p0.catch(function () {}); } catch (e) {}
+      return;
+    }
+    try {
+      var c = document.createElement('canvas');
+      c.width = 2; c.height = 2;
+      var cx = c.getContext('2d');
+      if (cx) { cx.fillStyle = '#000'; cx.fillRect(0, 0, 2, 2); }
+      var stream = (c.captureStream && c.captureStream(1)) || null;
+      var v = document.createElement('video');
+      v.muted = true;
+      v.setAttribute('muted', '');
+      v.defaultMuted = true;
+      v.setAttribute('playsinline', '');
+      v.playsInline = true;
+      v.loop = true;
+      v.style.cssText = 'position:fixed;left:0;bottom:0;width:2px;height:2px;opacity:0.01;pointer-events:none;z-index:-1;';
+      if (stream) v.srcObject = stream;
+      document.body.appendChild(v);
+      screenWake.fallbackCanvas = c;
+      screenWake.fallbackStream = stream;
+      screenWake.fallbackVideo = v;
+      try { var pr = v.play(); if (pr && pr.catch) pr.catch(function () {}); } catch (e) {}
+      screenWake.fallbackTimer = setInterval(function () {
+        if (!screenWake.want || document.hidden) return;
+        var vv = screenWake.fallbackVideo;
+        if (vv && vv.paused) {
+          try { var q = vv.play(); if (q && q.catch) q.catch(function () {}); } catch (e) {}
+        }
+      }, 20000);
+    } catch (e) {}
+  }
+  function releaseWakeHolding() {
+    screenWake.pending = false;
+    if (screenWake.retryTimer) { clearTimeout(screenWake.retryTimer); screenWake.retryTimer = 0; }
+    if (screenWake.sentinel) {
+      var old = screenWake.sentinel;
+      screenWake.sentinel = null;
+      try { old.release(); } catch (e) {}
+    }
+    stopWakeFallback();
+  }
+  function scheduleWakeAcquire(delay) {
+    if (screenWake.retryTimer) clearTimeout(screenWake.retryTimer);
+    screenWake.retryTimer = setTimeout(function () {
+      screenWake.retryTimer = 0;
+      if (screenWake.want && !document.hidden) acquireScreenWake();
+    }, delay || 700);
+  }
+  function acquireScreenWake() {
+    if (!screenWake.want || document.hidden || screenWake.sentinel || screenWake.pending || screenWake.fallbackVideo) return;
+    if (navigator.wakeLock && typeof navigator.wakeLock.request === 'function') {
+      screenWake.pending = true;
+      try {
+        var req = navigator.wakeLock.request('screen');
+        var handle = function (sentinel) {
+          screenWake.pending = false;
+          if (!screenWake.want || document.hidden) {
+            try { sentinel.release(); } catch (e) {}
+            return;
+          }
+          screenWake.sentinel = sentinel;
+          stopWakeFallback();
+          if (sentinel && typeof sentinel.addEventListener === 'function') {
+            sentinel.addEventListener('release', function () {
+              if (screenWake.sentinel === sentinel) screenWake.sentinel = null;
+              if (screenWake.want && !document.hidden) scheduleWakeAcquire(700);
+            });
+          }
+        };
+        if (req && typeof req.then === 'function') {
+          req.then(handle).catch(function () {
+            screenWake.pending = false;
+            if (screenWake.want && !document.hidden) startWakeFallback();
+          });
+        } else {
+          screenWake.pending = false;
+          startWakeFallback();
+        }
+      } catch (e) {
+        screenWake.pending = false;
+        startWakeFallback();
+      }
+    } else {
+      startWakeFallback();
+    }
+  }
+  function updateScreenWake() {
+    var need = !document.hidden && isTouchLikeViewport() && screenWakeNeeded();
+    screenWake.want = need;
+    nativeKeepScreenOn(need);
+    if (need) acquireScreenWake();
+    else releaseWakeHolding();
+  }
+  document.addEventListener('visibilitychange', updateScreenWake);
+  window.addEventListener('pageshow', updateScreenWake);
+  window.addEventListener('focus', updateScreenWake);
 
   function playChromeAllowed() {
-    return document.fullscreenElement === $('playStage');
+    return document.fullscreenElement === $('playStage') && !playMapPopupOpen;
   }
   function playChromeInputBusy() {
     var ae = document.activeElement;
@@ -15539,11 +15775,11 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
   }
   function schedulePlayChromeHide(delay) {
     clearPlayChromeTimer();
-    if (!playChromeAllowed() || playView.scale <= 1.01 || playView.chromeHidden) return;
+    if (!playChromeAllowed() || playMapPopupOpen || playView.scale <= 1.01 || playView.chromeHidden) return;
     var wait = delay == null ? PLAY_CHROME_AUTO_HIDE_MS : delay;
     playChromeTimer = setTimeout(function () {
       playChromeTimer = 0;
-      if (!playChromeAllowed() || playView.scale <= 1.01) return;
+      if (!playChromeAllowed() || playMapPopupOpen || playView.scale <= 1.01) return;
       if (playChromeInputBusy()) { schedulePlayChromeHide(1200); return; }
       hidePlayChrome();
     }, wait);
@@ -15570,11 +15806,11 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     }
     if (resetTimer) schedulePlayChromeHide(PLAY_CHROME_AUTO_HIDE_MS);
   }
-  function hidePlayChrome() {
+  function hidePlayChrome(force) {
     clearPlayChromeTimer();
-    if (!playChromeAllowed() || playView.scale <= 1.01) { showPlayChrome(false); return; }
+    if (playMapPopupOpen || !playChromeAllowed() || playView.scale <= 1.01) { if (!playMapPopupOpen) showPlayChrome(false); return; }
     if (playView.chromeHidden) return;
-    if (playChromeInputBusy()) { schedulePlayChromeHide(1200); return; }
+    if (!force && playChromeInputBusy()) { schedulePlayChromeHide(1200); return; }
     var stage = $('playStage');
     if (!stage) return;
     var before = wrapRectCenter();
@@ -15592,10 +15828,11 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     if (play.running) schedulePlayRedraw();
   }
   function finishPlayChromeGesture() {
+    if (playMapPopupOpen) return;
     if (!playChromeAllowed()) return;
+    // 二维码一旦放大超出边界就立刻平滑收起上下栏，不再等松手后延迟。
     if (playView.scale <= 1.01) { showPlayChrome(false); return; }
-    if (playView.chromeHidden) return;
-    schedulePlayChromeHide(520);
+    hidePlayChrome(true);
   }
 
   function stageAvailableCssSize() {
@@ -15902,6 +16139,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     play.intervalMs = getPlaySpeedMs();
     resetPlayView();
     play.running = true;
+    updateScreenWake();
     updateFixUi();
     $('playStage').classList.add('active');
     updateRegionUi();
@@ -15915,6 +16153,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     if (!keepFullscreen && document.fullscreenElement === $('playStage')) {
       try { document.exitFullscreen(); } catch (e) {}
     }
+    updateScreenWake();
   }
 
   function showFixStatus(msg, cls) {
@@ -16726,7 +16965,9 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
   document.addEventListener('fullscreenchange', function () {
     var full = document.fullscreenElement === $('playStage');
     $('fullscreenBtn').textContent = full ? '退出全屏' : '全屏放大';
+    if (regionPopupOpen) closeRegionPopup(false);
     resetPlayView();
+    updateScreenWake();
     if (play.running) setTimeout(rerenderCurrentPage, 40);
     var touchLike = isTouchLikeViewport();
     if (full && !touchLike) {
@@ -16741,6 +16982,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
   window.addEventListener('resize', function () {
     if (playView.chromeHidden) showPlayChrome(false);
     if (play.running) rerenderCurrentPage();
+    fitPortraitCameraBox();
     drawFrameMap();
   });
 
@@ -16751,7 +16993,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     var gesture = null;
 
     function fullActive() {
-      return document.fullscreenElement === $('playStage');
+      return document.fullscreenElement === $('playStage') && !playMapPopupOpen;
     }
 
     function blurFixInputForView() {
@@ -16811,6 +17053,8 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
         var panX = (info.mx - gesture.cx) - (gesture.mx - gesture.cx - gesture.panX) * ratio;
         var panY = (info.my - gesture.cy) - (gesture.my - gesture.cy - gesture.panY) * ratio;
         setPlayView(ns, panX, panY);
+        if (playView.scale > 1.01) hidePlayChrome(true);
+        else showPlayChrome(false);
         e.preventDefault();
       } else if (e.touches.length === 1 && playView.scale > 1.001) {
         if (!gesture || gesture.type !== 'pan') beginPan(e.touches[0], true);
@@ -16859,7 +17103,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       var panY = my - (my - playView.panY) * ratio;
       setPlayView(ns, panX, panY);
       if (playView.scale <= 1.01) showPlayChrome(false);
-      else if (!playView.chromeHidden) schedulePlayChromeHide(620);
+      else hidePlayChrome(true);
     }, { passive: false });
 
     // 电脑用鼠标点一下二维码区，也能把隐藏的上下栏叫回来
@@ -16910,14 +17154,14 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
   })();
 
   /* ============================================================
-     发送端帧盘面选区（v2.0-beta5）
+     发送端帧盘面选区（v2.0-beta6：统一近方形格阵，主页/全屏弹层直接编辑）
      ============================================================ */
   var sendRegion = { rects: [], cols: 0, seqs: [], seqSet: null };
-  var regionEditor = {
-    open: false, total: 0, cols: 0, rows: 0, cell: 44,
-    viewW: 0, viewH: 0, dpr: 1, zoom: 1, panX: 0, panY: 0,
-    rects: [], selected: -1, mode: 'adjust', gesture: null, draft: null
+  var regionDraft = {
+    meta: null, total: 0, cols: 0, rows: 0,
+    rects: [], selected: -1, dirty: false, gesture: null, draft: null
   };
+  var regionPopupOpen = false;
 
   function regionClamp(v, lo, hi) {
     return Math.max(lo, Math.min(hi, v));
@@ -16930,10 +17174,11 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     for (var i = 0; i < (list || []).length; i++) out.push(regionCopyRect(list[i]));
     return out;
   }
-  function chooseEditorCols(total, vw) {
-    var TARGET = 44;
-    var maxCols = Math.max(1, Math.floor((Math.max(240, vw) - 16) / TARGET));
-    return Math.min(total, Math.max(1, Math.min(24, maxCols)));
+  function frameMapGridForTotal(total) {
+    // 发送端、接收端、全屏弹层共用同一套行列数，只由总帧数决定，不再随容器宽度变成长条。
+    var cols = Math.max(1, Math.ceil(Math.sqrt(Math.max(1, total))));
+    var rows = Math.max(1, Math.ceil(Math.max(1, total) / cols));
+    return { cols: cols, rows: rows };
   }
   function regionPageCount(meta, seqs) {
     if (!meta || !meta.total || !seqs || !seqs.length) return 0;
@@ -16967,11 +17212,224 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       { key: 'sw', x: r.x0, y: r.y1 }, { key: 'w', x: r.x0, y: my }
     ];
   }
+  function regionMetaNow() {
+    return play.baseMeta || play.meta || null;
+  }
+  function syncRegionDraftForMeta() {
+    var meta = regionMetaNow();
+    var total = meta && meta.total ? meta.total : 0;
+    if (regionDraft.total !== total || regionDraft.meta !== meta) {
+      regionDraft.meta = meta;
+      regionDraft.total = total;
+      regionDraft.rects = cloneRegionRects(sendRegion.rects);
+      regionDraft.selected = -1;
+      regionDraft.dirty = false;
+      regionDraft.gesture = null;
+      regionDraft.draft = null;
+    }
+    if (total) {
+      var g = frameMapGridForTotal(total);
+      regionDraft.cols = g.cols;
+      regionDraft.rows = g.rows;
+      sendRegion.cols = g.cols;
+    } else {
+      regionDraft.cols = 0;
+      regionDraft.rows = 0;
+    }
+  }
+  function frameMapMetricsFor(canvas, total, maxW) {
+    var g = frameMapGridForTotal(total);
+    var host = canvas.parentElement;
+    var hostW = host ? host.clientWidth : 0;
+    var avail = Math.max(120, Math.min(maxW || 420, hostW ? hostW - 14 : (maxW || 420)));
+    var gap = 1;
+    var cell = Math.max(2, Math.floor((avail - (g.cols - 1) * gap) / g.cols));
+    var pitch = cell + gap;
+    return {
+      cols: g.cols, rows: g.rows, cell: cell, gap: gap, pitch: pitch,
+      width: g.cols * pitch - gap, height: g.rows * pitch - gap
+    };
+  }
+  function regionRectBoundsPx(r, m) {
+    return {
+      x: r.x0 * m.pitch, y: r.y0 * m.pitch,
+      w: (r.x1 - r.x0) * m.pitch - m.gap,
+      h: (r.y1 - r.y0) * m.pitch - m.gap
+    };
+  }
+  function regionHandlePointsPx(r, m) {
+    var b = regionRectBoundsPx(r, m);
+    var mx = b.x + b.w / 2, my = b.y + b.h / 2;
+    return [
+      { key: 'nw', x: b.x, y: b.y }, { key: 'n', x: mx, y: b.y }, { key: 'ne', x: b.x + b.w, y: b.y },
+      { key: 'e', x: b.x + b.w, y: my }, { key: 'se', x: b.x + b.w, y: b.y + b.h },
+      { key: 's', x: mx, y: b.y + b.h }, { key: 'sw', x: b.x, y: b.y + b.h }, { key: 'w', x: b.x, y: my }
+    ];
+  }
+  function regionPointFromEvent(canvas, e) {
+    var r = canvas.getBoundingClientRect();
+    return { sx: e.clientX - r.left, sy: e.clientY - r.top, touch: e.pointerType === 'touch' };
+  }
+  function regionHandleAt(canvas, pt) {
+    var m = canvas.__map;
+    if (!m || regionDraft.selected < 0 || regionDraft.selected >= regionDraft.rects.length) return null;
+    var hs = regionHandlePointsPx(regionDraft.rects[regionDraft.selected], m);
+    var tol = pt.touch ? 18 : 11;
+    var best = null, bestD = 1e9;
+    for (var i = 0; i < hs.length; i++) {
+      var d = Math.hypot(pt.sx - hs[i].x, pt.sy - hs[i].y);
+      if (d <= tol && d < bestD) { best = hs[i]; bestD = d; }
+    }
+    return best;
+  }
+  function regionRectAt(canvas, pt) {
+    var m = canvas.__map;
+    if (!m) return -1;
+    for (var i = regionDraft.rects.length - 1; i >= 0; i--) {
+      var b = regionRectBoundsPx(regionDraft.rects[i], m);
+      if (pt.sx >= b.x - 1 && pt.sx <= b.x + b.w + 1 && pt.sy >= b.y - 1 && pt.sy <= b.y + b.h + 1) return i;
+    }
+    return -1;
+  }
 
+  function drawRegionSurface(canvas, maxW) {
+    if (!canvas) return;
+    var total = regionDraft.total;
+    if (!total) {
+      canvas.width = 1; canvas.height = 1; canvas.style.height = '0px'; canvas.style.display = 'none';
+      canvas.__map = null;
+      return;
+    }
+    var meta = regionMetaNow();
+    var m = frameMapMetricsFor(canvas, total, maxW);
+    canvas.__map = m;
+    canvas.style.display = 'block';
+    var dpr = Math.min(2, window.devicePixelRatio || 1);
+    canvas.width = Math.max(1, Math.round(m.width * dpr));
+    canvas.height = Math.max(1, Math.round(m.height * dpr));
+    canvas.style.width = m.width + 'px';
+    canvas.style.height = m.height + 'px';
+    var ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, m.width, m.height);
+    var preview = selectionSeqsFromRects(regionDraft.rects, m.cols, total);
+    var selSet = new Uint8Array(total);
+    for (var si = 0; si < preview.length; si++) selSet[preview[si]] = 1;
+    var hasRects = regionDraft.rects.length > 0;
+    var drawEvery = total <= 180 ? 1 : (total <= 650 ? 10 : 25);
+    var showNums = m.cell >= 24;
+    var fs = Math.max(8, Math.min(15, m.cell / 4.2));
+    for (var i = 0; i < total; i++) {
+      var col = i % m.cols, row = Math.floor(i / m.cols);
+      var x = col * m.pitch, y = row * m.pitch;
+      var on = selSet[i];
+      ctx.fillStyle = on ? '#2b8f82' : (hasRects ? '#243751' : '#33445c');
+      ctx.fillRect(x, y, m.cell, m.cell);
+      if (showNums && (i === 0 || i === total - 1 || i % drawEvery === 0)) {
+        ctx.font = '600 ' + fs.toFixed(1) + 'px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = on ? '#e9fffb' : '#9db2cf';
+        ctx.fillText(String(i + 1), x + m.cell / 2, y + m.cell / 2);
+      }
+    }
+    // 当前播放页用黄框标出
+    if (play.running && play.currentPage >= 0 && play.pages && play.pages[play.currentPage]) {
+      var pfs = play.pages[play.currentPage];
+      ctx.strokeStyle = '#ffd84d';
+      ctx.lineWidth = 1.6;
+      for (var k = 0; k < pfs.length; k++) {
+        var fi = pfs[k];
+        if (fi < 0 || fi >= total) continue;
+        var px = (fi % m.cols) * m.pitch, py = Math.floor(fi / m.cols) * m.pitch;
+        ctx.strokeRect(px + 0.5, py + 0.5, Math.max(1, m.cell - 1), Math.max(1, m.cell - 1));
+      }
+    }
+    // 矩形
+    for (var j = 0; j < regionDraft.rects.length; j++) {
+      var r = regionDraft.rects[j];
+      var b = regionRectBoundsPx(r, m);
+      var activeRect = (j === regionDraft.selected);
+      ctx.fillStyle = activeRect ? 'rgba(255,216,77,.11)' : 'rgba(69,214,194,.08)';
+      ctx.fillRect(b.x, b.y, b.w, b.h);
+      ctx.strokeStyle = activeRect ? '#ffd84d' : '#45d6c2';
+      ctx.lineWidth = activeRect ? 2.2 : 1.7;
+      if (ctx.setLineDash) ctx.setLineDash([]);
+      ctx.strokeRect(b.x + 0.5, b.y + 0.5, Math.max(1, b.w - 1), Math.max(1, b.h - 1));
+    }
+    if (regionDraft.draft) {
+      var d = regionDraft.draft;
+      var db = regionRectBoundsPx(d, m);
+      ctx.fillStyle = 'rgba(255,216,77,.14)';
+      ctx.fillRect(db.x, db.y, db.w, db.h);
+      ctx.strokeStyle = '#ffd84d';
+      ctx.lineWidth = 2;
+      if (ctx.setLineDash) ctx.setLineDash([5, 4]);
+      ctx.strokeRect(db.x + 0.5, db.y + 0.5, Math.max(1, db.w - 1), Math.max(1, db.h - 1));
+      if (ctx.setLineDash) ctx.setLineDash([]);
+    }
+    if (regionDraft.selected >= 0 && regionDraft.selected < regionDraft.rects.length) {
+      var hs = regionHandlePointsPx(regionDraft.rects[regionDraft.selected], m);
+      var hsz = 8;
+      for (var hi = 0; hi < hs.length; hi++) {
+        var hx = hs[hi].x - hsz / 2, hy = hs[hi].y - hsz / 2;
+        ctx.fillStyle = '#ffffff';
+        ctx.strokeStyle = '#07111f';
+        ctx.lineWidth = 1.4;
+        ctx.fillRect(hx, hy, hsz, hsz);
+        ctx.strokeRect(hx, hy, hsz, hsz);
+      }
+    }
+  }
+  function redrawRegionSurfaces() {
+    drawRegionSurface($('senderFrameMap'), 430);
+    if (regionPopupOpen) drawRegionSurface($('regionModalMap'), 460);
+  }
+  function updateRegionButtons() {
+    syncRegionDraftForMeta();
+    var total = regionDraft.total;
+    var seqs = selectionSeqsFromRects(regionDraft.rects, regionDraft.cols, total);
+    var active = sendRegion.seqs.length > 0;
+    var changed = regionDraft.dirty;
+    var canApply = seqs.length > 0 && (changed || JSON.stringify(regionDraft.rects) !== JSON.stringify(sendRegion.rects));
+    // 内容相同但用户明确改回原样时不强求应用；上面的 JSON 比较避免脏标记丢失时按钮不可用。
+    if (changed && seqs.length > 0) canApply = true;
+    var disabled = !canApply;
+    ['regionApplyMainBtn', 'regionApplyBtn'].forEach(function (id) {
+      var el = $(id); if (el) el.disabled = disabled;
+    });
+    var delDisabled = !(regionDraft.selected >= 0 && regionDraft.selected < regionDraft.rects.length);
+    ['regionDeleteMainBtn', 'regionDeleteBtn'].forEach(function (id) {
+      var el = $(id); if (el) el.disabled = delDisabled;
+    });
+    var clearBtn = $('regionClearBtn');
+    if (clearBtn) clearBtn.disabled = !(active || regionDraft.rects.length || changed);
+    var summary;
+    if (changed) {
+      summary = '草稿：已圈 ' + seqs.length + ' / ' + total + ' 帧（未应用）';
+    } else if (active) {
+      summary = '选区播放 · 已选 ' + sendRegion.seqs.length + ' / ' + total + ' 帧 · ' + regionPageCount(regionMetaNow(), sendRegion.seqs) + ' 页';
+    } else {
+      summary = '未圈选 · 当前播放全部 ' + total + ' 帧';
+    }
+    if (play.isFix) summary += ' · 补帧优先中';
+    var sumEl = $('regionSummary'); if (sumEl) sumEl.textContent = summary;
+    var info = !regionDraft.rects.length
+      ? ('尚未画框 · 共 ' + total + ' 帧')
+      : (regionDraft.rects.length + ' 个矩形 · 已完整包住 ' + seqs.length + ' 帧 / ' + total + ' 帧' + (changed ? ' · 未应用' : ''));
+    var infoEl = $('regionEditInfo'); if (infoEl) infoEl.textContent = info;
+    var hintEl = $('regionInlineHint');
+    if (hintEl) {
+      hintEl.textContent = regionDraft.selected >= 0
+        ? '已选中矩形：拖框内移动，拖四角/四边缩放；点空白处画新框。'
+        : '空白处拖动画新框；框内拖动整体移动；拖四角/四边缩放；松手吸附整格。';
+    }
+  }
   function updateRegionUi() {
     var panel = $('regionPanel');
     if (!panel) return;
-    var meta = play.baseMeta || play.meta;
+    var meta = regionMetaNow();
     if (!meta || !meta.total || !meta.frames || !meta.frames.length) {
       panel.hidden = true;
       panel.classList.remove('show');
@@ -16979,69 +17437,14 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     }
     panel.hidden = false;
     panel.classList.add('show');
-    var total = meta.total;
-    var active = sendRegion.seqs.length > 0;
-    var txt;
-    if (active) {
-      txt = '选区播放 · 已选 ' + sendRegion.seqs.length + ' / ' + total + ' 帧 · ' + regionPageCount(meta, sendRegion.seqs) + ' 页';
-    } else {
-      txt = '未圈选 · 当前播放全部 ' + total + ' 帧';
-    }
-    if (play.isFix) txt += ' · 补帧优先中';
-    $('regionSummary').textContent = txt;
-    $('regionClearBtn').disabled = !active;
-    drawSenderFrameMap();
+    syncRegionDraftForMeta();
+    updateRegionButtons();
+    redrawRegionSurfaces();
   }
-
   function drawSenderFrameMap() {
-    var c = $('senderFrameMap');
-    if (!c) return;
-    var meta = play.baseMeta || play.meta;
-    var total = meta && meta.total ? meta.total : 0;
-    if (!total) {
-      c.width = 1; c.height = 1; c.style.height = '0px';
-      return;
-    }
-    var host = c.parentElement;
-    var width = Math.max(120, (host ? host.clientWidth - 12 : 0) || c.clientWidth || 300);
-    var dpr = Math.min(2, window.devicePixelRatio || 1);
-    var gap = 1;
-    var cell = total > 1800 ? 3 : (total > 700 ? 4 : 5);
-    var pitch = cell + gap;
-    var cols = Math.max(1, Math.floor((width + gap) / pitch));
-    var rows = Math.ceil(total / cols);
-    var height = Math.max(cell, rows * pitch - gap);
-    c.width = Math.max(1, Math.round(width * dpr));
-    c.height = Math.max(1, Math.round(height * dpr));
-    c.style.width = '100%';
-    c.style.height = height + 'px';
-    var ctx = c.getContext('2d');
-    if (!ctx) return;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, width, height);
-    var active = sendRegion.seqs.length > 0;
-    var set = sendRegion.seqSet;
-    for (var i = 0; i < total; i++) {
-      var x = (i % cols) * pitch;
-      var y = Math.floor(i / cols) * pitch;
-      var color;
-      if (active) color = (set && set[i]) ? '#45d6c2' : '#33445c';
-      else color = '#55657a';
-      ctx.fillStyle = color;
-      ctx.fillRect(x, y, cell, cell);
-    }
-    if (play.running && play.currentPage >= 0 && play.pages[play.currentPage]) {
-      var pfs = play.pages[play.currentPage];
-      ctx.strokeStyle = '#ffd84d';
-      ctx.lineWidth = 2;
-      for (var k = 0; k < pfs.length; k++) {
-        var fi = pfs[k];
-        if (fi < 0 || fi >= total) continue;
-        var px = (fi % cols) * pitch;
-        var py = Math.floor(fi / cols) * pitch;
-        ctx.strokeRect(px - 1, py - 1, cell + 2, cell + 2);
-      }
-    }
+    syncRegionDraftForMeta();
+    drawRegionSurface($('senderFrameMap'), 430);
+    if (regionPopupOpen) drawRegionSurface($('regionModalMap'), 460);
   }
 
   function startRegionPlayback(seqs) {
@@ -17058,6 +17461,11 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     sendRegion.rects = [];
     sendRegion.seqs = [];
     sendRegion.seqSet = null;
+    regionDraft.rects = [];
+    regionDraft.selected = -1;
+    regionDraft.dirty = false;
+    regionDraft.draft = null;
+    regionDraft.gesture = null;
     updateRegionUi();
     var base = play.baseMeta || play.meta;
     if (!base) return;
@@ -17072,514 +17480,265 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
   }
 
   function resetSenderRegion() {
-    closeRegionEditor();
+    closeRegionPopup(true);
     sendRegion.rects = [];
     sendRegion.cols = 0;
     sendRegion.seqs = [];
     sendRegion.seqSet = null;
+    regionDraft.meta = null;
+    regionDraft.total = 0;
+    regionDraft.cols = 0;
+    regionDraft.rows = 0;
+    regionDraft.rects = [];
+    regionDraft.selected = -1;
+    regionDraft.dirty = false;
+    regionDraft.gesture = null;
+    regionDraft.draft = null;
   }
 
-  function regionEditorCanvasSize() {
-    var vp = $('regionEditorViewport');
-    var r = vp ? vp.getBoundingClientRect() : null;
-    return { w: Math.max(100, Math.round(r ? r.width : 300)), h: Math.max(100, Math.round(r ? r.height : 400)) };
+  function markRegionDraftChanged() {
+    regionDraft.dirty = true;
+    updateRegionUi();
   }
-  function resizeRegionEditorCanvas() {
-    var vp = $('regionEditorViewport');
-    var c = $('regionEditorCanvas');
-    if (!vp || !c) return;
-    var sz = regionEditorCanvasSize();
-    var dpr = Math.min(2, window.devicePixelRatio || 1);
-    regionEditor.viewW = sz.w;
-    regionEditor.viewH = sz.h;
-    regionEditor.dpr = dpr;
-    c.width = Math.max(1, Math.round(sz.w * dpr));
-    c.height = Math.max(1, Math.round(sz.h * dpr));
-    c.style.width = '100%';
-    c.style.height = '100%';
+  function deleteSelectedRegionRect() {
+    syncRegionDraftForMeta();
+    if (regionDraft.selected < 0 || regionDraft.selected >= regionDraft.rects.length) return;
+    regionDraft.rects.splice(regionDraft.selected, 1);
+    regionDraft.selected = -1;
+    regionDraft.draft = null;
+    regionDraft.dirty = true;
+    updateRegionUi();
   }
-  function clampEditorPan() {
-    var ed = regionEditor;
-    var cw = ed.cols * ed.cell * ed.zoom;
-    var ch = ed.rows * ed.cell * ed.zoom;
-    var vw = ed.viewW, vh = ed.viewH;
-    if (cw <= vw - 8) ed.panX = (vw - cw) / 2;
-    else ed.panX = Math.min(18, Math.max(vw - cw - 18, ed.panX));
-    if (ch <= vh - 8) ed.panY = (vh - ch) / 2;
-    else ed.panY = Math.min(18, Math.max(vh - ch - 18, ed.panY));
+  function clearDraftRegionRects() {
+    syncRegionDraftForMeta();
+    regionDraft.rects = [];
+    regionDraft.selected = -1;
+    regionDraft.draft = null;
+    regionDraft.dirty = true;
+    updateRegionUi();
   }
-  function regionEditorPointFromEvent(e) {
-    var c = $('regionEditorCanvas');
-    var r = c.getBoundingClientRect();
-    var sx = e.clientX - r.left;
-    var sy = e.clientY - r.top;
-    return {
-      sx: sx, sy: sy,
-      x: (sx - regionEditor.panX) / regionEditor.zoom,
-      y: (sy - regionEditor.panY) / regionEditor.zoom
-    };
+  function cancelRegionDraft(closePopup) {
+    syncRegionDraftForMeta();
+    regionDraft.rects = cloneRegionRects(sendRegion.rects);
+    regionDraft.selected = -1;
+    regionDraft.draft = null;
+    regionDraft.gesture = null;
+    regionDraft.dirty = false;
+    if (closePopup) closeRegionPopup(false);
+    updateRegionUi();
   }
-  function editorHandleAt(pt, touchLike) {
-    var ed = regionEditor;
-    if (ed.selected < 0 || ed.selected >= ed.rects.length) return null;
-    var hs = regionHandles(ed.rects[ed.selected]);
-    var tol = touchLike ? 15 : 11;
-    var best = null;
-    var bestD = 1e9;
-    for (var i = 0; i < hs.length; i++) {
-      var hx = hs[i].x * ed.cell * ed.zoom + ed.panX;
-      var hy = hs[i].y * ed.cell * ed.zoom + ed.panY;
-      var d = Math.hypot(pt.sx - hx, pt.sy - hy);
-      if (d <= tol && d < bestD) { best = hs[i]; bestD = d; }
-    }
-    return best;
-  }
-  function editorRectAt(pt) {
-    var ed = regionEditor;
-    var x = pt.x / ed.cell;
-    var y = pt.y / ed.cell;
-    for (var i = ed.rects.length - 1; i >= 0; i--) {
-      var r = ed.rects[i];
-      if (x >= r.x0 && x <= r.x1 && y >= r.y0 && y <= r.y1) return i;
-    }
-    return -1;
-  }
-
-  function drawRegionEditor() {
-    var ed = regionEditor;
-    if (!ed.open) return;
-    var c = $('regionEditorCanvas');
-    if (!c) return;
-    var ctx = c.getContext('2d');
-    if (!ctx) return;
-    var dpr = ed.dpr || 1;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, ed.viewW, ed.viewH);
-    ctx.fillStyle = '#081120';
-    ctx.fillRect(0, 0, ed.viewW, ed.viewH);
-    ctx.save();
-    ctx.translate(ed.panX, ed.panY);
-    ctx.scale(ed.zoom, ed.zoom);
-    var cell = ed.cell;
-    var cols = ed.cols;
-    var total = ed.total;
-    var seqs = selectionSeqsFromRects(ed.rects, cols, total);
-    var selSet = new Uint8Array(total);
-    for (var si = 0; si < seqs.length; si++) selSet[seqs[si]] = 1;
-    var drawEvery = total <= 180 ? 1 : (total <= 650 ? 10 : 25);
-    var showNums = cell * ed.zoom >= 24;
-    var fs = Math.max(8, Math.min(15, cell / 4.3));
-    for (var i = 0; i < total; i++) {
-      var col = i % cols;
-      var row = Math.floor(i / cols);
-      var x = col * cell;
-      var y = row * cell;
-      var on = selSet[i];
-      ctx.fillStyle = on ? '#1c6b5d' : '#22344e';
-      ctx.fillRect(x + 0.5, y + 0.5, cell - 1, cell - 1);
-      if (showNums && (i === 0 || i === total - 1 || i % drawEvery === 0)) {
-        ctx.font = '600 ' + fs.toFixed(1) + 'px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillStyle = on ? '#e1fff9' : '#9db2cf';
-        ctx.fillText(String(i + 1), x + cell / 2, y + cell / 2);
-      }
-    }
-    for (var j = 0; j < ed.rects.length; j++) {
-      var r = ed.rects[j];
-      var rx = r.x0 * cell;
-      var ry = r.y0 * cell;
-      var rw = (r.x1 - r.x0) * cell;
-      var rh = (r.y1 - r.y0) * cell;
-      var activeRect = (j === ed.selected);
-      ctx.fillStyle = activeRect ? 'rgba(255,216,77,.10)' : 'rgba(69,214,194,.08)';
-      ctx.fillRect(rx, ry, rw, rh);
-      ctx.strokeStyle = activeRect ? '#ffd84d' : '#45d6c2';
-      ctx.lineWidth = (activeRect ? 2.4 : 1.8) / ed.zoom;
-      if (ctx.setLineDash) ctx.setLineDash([]);
-      ctx.strokeRect(rx, ry, rw, rh);
-    }
-    if (ed.draft) {
-      var d = ed.draft;
-      var dx = d.x0 * cell, dy = d.y0 * cell;
-      var dw = (d.x1 - d.x0) * cell, dh = (d.y1 - d.y0) * cell;
-      ctx.fillStyle = 'rgba(255,216,77,.14)';
-      ctx.fillRect(dx, dy, dw, dh);
-      ctx.strokeStyle = '#ffd84d';
-      ctx.lineWidth = 2.2 / ed.zoom;
-      if (ctx.setLineDash) ctx.setLineDash([6 / ed.zoom, 4 / ed.zoom]);
-      ctx.strokeRect(dx, dy, dw, dh);
-      if (ctx.setLineDash) ctx.setLineDash([]);
-    }
-    if (ed.selected >= 0 && ed.selected < ed.rects.length) {
-      var hs = regionHandles(ed.rects[ed.selected]);
-      var hsz = 10 / ed.zoom;
-      for (var hi = 0; hi < hs.length; hi++) {
-        var hx = hs[hi].x * cell - hsz / 2;
-        var hy = hs[hi].y * cell - hsz / 2;
-        ctx.fillStyle = '#ffffff';
-        ctx.strokeStyle = '#07111f';
-        ctx.lineWidth = 1.5 / ed.zoom;
-        ctx.fillRect(hx, hy, hsz, hsz);
-        ctx.strokeRect(hx, hy, hsz, hsz);
-      }
-    }
-    ctx.restore();
-  }
-
-  function setRegionEditorMode(mode, doDraw) {
-    var ed = regionEditor;
-    ed.mode = mode === 'draw' ? 'draw' : 'adjust';
-    var a = $('regionModeAdjust');
-    var d = $('regionModeDraw');
-    if (a) a.className = 'btn small ' + (ed.mode === 'adjust' ? 'on' : 'ghost');
-    if (d) d.className = 'btn small ' + (ed.mode === 'draw' ? 'on' : 'ghost');
-    var hint = $('regionEditorHint');
-    if (hint) {
-      hint.textContent = ed.mode === 'draw'
-        ? '在盘面上拖出矩形，自动吸附格子边线；松手后自动回到调整模式。'
-        : '拖框内移动，拖四角/四边缩放；拖空白处移动画面；双指/滚轮缩放。';
-    }
-    if (doDraw) drawRegionEditor();
-  }
-
-  function updateRegionEditorUi() {
-    var ed = regionEditor;
-    if (!ed.open) return;
-    var seqs = selectionSeqsFromRects(ed.rects, ed.cols, ed.total);
-    var info;
-    if (!ed.rects.length) info = '尚未画框 · 共 ' + ed.total + ' 帧';
-    else info = ed.rects.length + ' 个矩形 · 已完整包住 ' + seqs.length + ' 帧 / ' + ed.total + ' 帧';
-    var infoEl = $('regionEditInfo');
-    if (infoEl) infoEl.textContent = info;
-    var applyBtn = $('regionApplyBtn');
-    if (applyBtn) applyBtn.disabled = seqs.length === 0;
-    var delBtn = $('regionDeleteBtn');
-    if (delBtn) delBtn.disabled = !(ed.selected >= 0 && ed.selected < ed.rects.length);
-  }
-
-  function openRegionEditor() {
-    var meta = play.baseMeta || play.meta;
-    if (!meta || !meta.total || !meta.frames || !meta.frames.length) {
-      showFixStatus('先点“生成二维码”，再圈选。', 'error');
-      return;
-    }
-    if (regionEditor.open) return;
-    var ed = regionEditor;
-    ed.open = true;
-    ed.total = meta.total;
-    ed.rects = cloneRegionRects(sendRegion.rects);
-    ed.selected = -1;
-    ed.draft = null;
-    ed.gesture = null;
-    var vw = Math.max(240, window.innerWidth || 360);
-    if (!sendRegion.cols) sendRegion.cols = chooseEditorCols(meta.total, vw);
-    ed.cols = sendRegion.cols;
-    ed.rows = Math.ceil(meta.total / ed.cols);
-    ed.cell = Math.min(88, Math.max(18, Math.floor((vw - 16) / ed.cols)));
-    $('regionModal').hidden = false;
-    document.documentElement.classList.add('region-editor-open');
-    document.body.classList.add('region-editor-open');
-    resizeRegionEditorCanvas();
-    ed.zoom = 1;
-    var cw = ed.cols * ed.cell, ch = ed.rows * ed.cell;
-    ed.panX = cw <= ed.viewW ? (ed.viewW - cw) / 2 : 8;
-    ed.panY = ch <= ed.viewH ? (ed.viewH - ch) / 2 : 8;
-    clampEditorPan();
-    setRegionEditorMode('adjust', false);
-    updateRegionEditorUi();
-    drawRegionEditor();
-  }
-
-  function closeRegionEditor() {
-    var ed = regionEditor;
-    if (!ed.open) return;
-    ed.open = false;
-    ed.gesture = null;
-    ed.draft = null;
-    $('regionModal').hidden = true;
-    document.documentElement.classList.remove('region-editor-open');
-    document.body.classList.remove('region-editor-open');
-  }
-
-  function fitRegionEditor() {
-    var ed = regionEditor;
-    if (!ed.open) return;
-    ed.viewW = regionEditor.viewW;
-    var cw = ed.cols * ed.cell, ch = ed.rows * ed.cell;
-    ed.zoom = regionClamp(Math.min((ed.viewW - 20) / cw, (ed.viewH - 20) / ch), 0.08, 1.6);
-    ed.panX = (ed.viewW - cw * ed.zoom) / 2;
-    ed.panY = (ed.viewH - ch * ed.zoom) / 2;
-    clampEditorPan();
-    drawRegionEditor();
-  }
-
-  function deleteSelectedEditorRect() {
-    var ed = regionEditor;
-    if (ed.selected < 0 || ed.selected >= ed.rects.length) return;
-    ed.rects.splice(ed.selected, 1);
-    ed.selected = -1;
-    ed.draft = null;
-    updateRegionEditorUi();
-    drawRegionEditor();
-  }
-
-  function clearAllEditorRects() {
-    var ed = regionEditor;
-    ed.rects = [];
-    ed.selected = -1;
-    ed.draft = null;
-    updateRegionEditorUi();
-    drawRegionEditor();
-  }
-
-  function applyRegionFromEditor() {
-    var ed = regionEditor;
-    var base = play.baseMeta || play.meta;
+  function applyRegionDraft() {
+    syncRegionDraftForMeta();
+    var base = regionMetaNow();
     if (!base || !base.total) return;
-    var seqs = selectionSeqsFromRects(ed.rects, ed.cols, ed.total);
-    if (!seqs.length) {
-      var infoEl = $('regionEditInfo');
-      if (infoEl) infoEl.textContent = '未圈到任何帧格，继续拖框或点“取消”';
-      return;
-    }
-    sendRegion.rects = cloneRegionRects(ed.rects);
-    sendRegion.cols = ed.cols;
+    var seqs = selectionSeqsFromRects(regionDraft.rects, regionDraft.cols, base.total);
+    if (!seqs.length) return;
+    var fromPopup = regionPopupOpen;
+    var wasFull = document.fullscreenElement === $('playStage');
+    sendRegion.rects = cloneRegionRects(regionDraft.rects);
+    sendRegion.cols = regionDraft.cols;
     sendRegion.seqs = seqs;
     sendRegion.seqSet = new Uint8Array(base.total);
     for (var i = 0; i < seqs.length; i++) sendRegion.seqSet[seqs[i]] = 1;
-    closeRegionEditor();
+    regionDraft.dirty = false;
+    regionDraft.selected = -1;
+    regionDraft.draft = null;
+    regionDraft.rects = cloneRegionRects(sendRegion.rects);
+    if (fromPopup) closeRegionPopup(false);
     updateRegionUi();
     if (play.isFix && play.running) {
       showFixStatus('选区已保存（已选 ' + seqs.length + ' 帧），退出补帧后按选区播放', 'ok');
     } else {
       startRegionPlayback(seqs);
       showFixStatus('选区播放：已选 ' + seqs.length + ' 帧 / ' + regionPageCount(base, seqs) + ' 页', 'ok');
-      requestPlayFullscreen();
+      if (!fromPopup && !wasFull) requestPlayFullscreen();
     }
   }
 
-  (function initRegionEditorEvents() {
-    var c = $('regionEditorCanvas');
-    if (!c) return;
-    var pointers = [];
+  function openRegionPopup() {
+    var meta = regionMetaNow();
+    if (!meta || !meta.total || !meta.frames || !meta.frames.length) {
+      showFixStatus('先点“生成二维码”，再圈选。', 'error');
+      return;
+    }
+    syncRegionDraftForMeta();
+    regionPopupOpen = true;
+    playMapPopupOpen = true;
+    clearPlayChromeTimer();
+    showPlayChrome(false);
+    $('regionModal').hidden = false;
+    document.body.classList.add('region-map-open');
+    updateRegionUi();
+  }
+  function closeRegionPopup(cancelDraft) {
+    if (!regionPopupOpen) return;
+    if (cancelDraft) {
+      regionDraft.rects = cloneRegionRects(sendRegion.rects);
+      regionDraft.selected = -1;
+      regionDraft.draft = null;
+      regionDraft.gesture = null;
+      regionDraft.dirty = false;
+    }
+    regionPopupOpen = false;
+    playMapPopupOpen = false;
+    var modal = $('regionModal'); if (modal) modal.hidden = true;
+    document.body.classList.remove('region-map-open');
+    updateRegionUi();
+    if (document.fullscreenElement === $('playStage') && playChromeAllowed()) {
+      if (playView.scale > 1.01) schedulePlayChromeHide(PLAY_CHROME_AUTO_HIDE_MS);
+      else showPlayChrome(false);
+    }
+  }
 
-    function pointerIndex(id) {
-      for (var i = 0; i < pointers.length; i++) if (pointers[i].id === id) return i;
-      return -1;
-    }
-    function upsertPointer(id, pt) {
-      var i = pointerIndex(id);
-      if (i < 0) pointers.push({ id: id, sx: pt.sx, sy: pt.sy });
-      else { pointers[i].sx = pt.sx; pointers[i].sy = pt.sy; }
-    }
-    function removePointer(id) {
-      var i = pointerIndex(id);
-      if (i >= 0) pointers.splice(i, 1);
-    }
-    function cancelGestureForPinch() {
-      var ed = regionEditor;
-      var g = ed.gesture;
-      if (!g) return;
-      if (g.type === 'draw') {
-        ed.draft = null;
-        setRegionEditorMode('adjust', false);
-      } else if ((g.type === 'move' || g.type === 'resize') && ed.selected >= 0 && g.orig) {
-        ed.rects[ed.selected] = regionCopyRect(g.orig);
-        updateRegionEditorUi();
-      }
-      ed.gesture = null;
-    }
-
-    c.addEventListener('pointerdown', function (e) {
-      if (!regionEditor.open) return;
+  function initRegionCanvas(canvas, isPopup) {
+    if (!canvas) return;
+    var gesture = null;
+    function active() { return isPopup ? regionPopupOpen : !regionPopupOpen; }
+    canvas.addEventListener('pointerdown', function (e) {
+      if (!active()) return;
       if (e.pointerType === 'mouse' && e.button !== 0) return;
+      var meta = regionMetaNow();
+      if (!meta || !meta.total) return;
       e.preventDefault();
-      try { c.setPointerCapture(e.pointerId); } catch (err) {}
-      var pt = regionEditorPointFromEvent(e);
-      upsertPointer(e.pointerId, pt);
-      var ed = regionEditor;
-      if (pointers.length === 1) {
-        if (ed.mode === 'draw') {
-          var col = regionClamp(Math.floor(pt.x / ed.cell), 0, ed.cols - 1);
-          var row = regionClamp(Math.floor(pt.y / ed.cell), 0, ed.rows - 1);
-          ed.draft = { x0: col, y0: row, x1: col + 1, y1: row + 1, startCol: col, startRow: row };
-          ed.gesture = { type: 'draw', pointerId: e.pointerId };
+      syncRegionDraftForMeta();
+      var m = canvas.__map;
+      if (!m) return;
+      try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
+      var pt = regionPointFromEvent(canvas, e);
+      var h = regionHandleAt(canvas, pt);
+      if (h && regionDraft.selected >= 0) {
+        gesture = { type: 'resize', pointerId: e.pointerId, handle: h.key, orig: regionCopyRect(regionDraft.rects[regionDraft.selected]) };
+      } else {
+        var ri = regionRectAt(canvas, pt);
+        if (ri >= 0) {
+          regionDraft.selected = ri;
+          gesture = { type: 'move', pointerId: e.pointerId, startX: pt.sx, startY: pt.sy, orig: regionCopyRect(regionDraft.rects[ri]), moved: false };
         } else {
-          var h = editorHandleAt(pt, e.pointerType === 'touch');
-          if (h) {
-            var r = ed.rects[ed.selected];
-            ed.gesture = { type: 'resize', pointerId: e.pointerId, handle: h.key, orig: regionCopyRect(r) };
-          } else {
-            var ri = editorRectAt(pt);
-            if (ri >= 0) {
-              ed.selected = ri;
-              ed.gesture = { type: 'move', pointerId: e.pointerId, startPx: pt.x, startPy: pt.y, orig: regionCopyRect(ed.rects[ri]) };
-            } else {
-              ed.selected = -1;
-              ed.gesture = { type: 'pan', pointerId: e.pointerId, startSx: pt.sx, startSy: pt.sy, panX: ed.panX, panY: ed.panY };
-            }
-          }
+          var col = regionClamp(Math.floor(pt.sx / m.pitch), 0, m.cols - 1);
+          var row = regionClamp(Math.floor(pt.sy / m.pitch), 0, m.rows - 1);
+          regionDraft.selected = -1;
+          regionDraft.draft = { x0: col, y0: row, x1: col + 1, y1: row + 1, startCol: col, startRow: row };
+          gesture = { type: 'draw', pointerId: e.pointerId, startX: pt.sx, startY: pt.sy, moved: false };
         }
-        updateRegionEditorUi();
-        drawRegionEditor();
-      } else if (pointers.length === 2) {
-        cancelGestureForPinch();
-        var a = pointers[0], b = pointers[1];
-        var dist = Math.max(1, Math.hypot(a.sx - b.sx, a.sy - b.sy));
-        var mx = (a.sx + b.sx) / 2, my = (a.sy + b.sy) / 2;
-        ed.gesture = { type: 'pinch', dist: dist, mx: mx, my: my, zoom: ed.zoom, panX: ed.panX, panY: ed.panY };
       }
+      regionDraft.gesture = gesture;
+      redrawRegionSurfaces();
+      updateRegionButtons();
     });
-
-    c.addEventListener('pointermove', function (e) {
-      if (!regionEditor.open) return;
-      if (pointerIndex(e.pointerId) < 0) return;
-      var pt = regionEditorPointFromEvent(e);
-      upsertPointer(e.pointerId, pt);
-      var ed = regionEditor;
-      var g = ed.gesture;
-      if (!g) return;
-      e.preventDefault();
-      if (g.type === 'pinch') {
-        if (pointers.length < 2) return;
-        var a = pointers[0], b = pointers[1];
-        var dist = Math.max(1, Math.hypot(a.sx - b.sx, a.sy - b.sy));
-        var midX = (a.sx + b.sx) / 2, midY = (a.sy + b.sy) / 2;
-        var nz = regionClamp(g.zoom * dist / g.dist, 0.08, 3.5);
-        var ratio = nz / g.zoom;
-        var panX = midX - (g.mx - g.panX) * ratio;
-        var panY = midY - (g.my - g.panY) * ratio;
-        ed.zoom = nz;
-        ed.panX = panX;
-        ed.panY = panY;
-        clampEditorPan();
-        drawRegionEditor();
+    canvas.addEventListener('pointermove', function (e) {
+      var m = canvas.__map;
+      if (!m) return;
+      if (!gesture) {
+        if (!active() || e.pointerType !== 'mouse') return;
+        var hp0 = regionPointFromEvent(canvas, e);
+        var hh = regionHandleAt(canvas, hp0);
+        if (hh) {
+          var cur2 = (hh.key === 'nw' || hh.key === 'se') ? 'nwse-resize' : (hh.key === 'ne' || hh.key === 'sw') ? 'nesw-resize' : (hh.key === 'e' || hh.key === 'w') ? 'ew-resize' : 'ns-resize';
+          canvas.style.cursor = cur2;
+        } else if (regionRectAt(canvas, hp0) >= 0) canvas.style.cursor = 'move';
+        else canvas.style.cursor = 'crosshair';
         return;
       }
-      if (g.pointerId !== e.pointerId) return;
-      if (g.type === 'pan') {
-        ed.panX = g.panX + (pt.sx - g.startSx);
-        ed.panY = g.panY + (pt.sy - g.startSy);
-        clampEditorPan();
-        drawRegionEditor();
-      } else if (g.type === 'draw') {
-        var d = ed.draft;
+      if (e.pointerId !== gesture.pointerId) return;
+      e.preventDefault();
+      var pt = regionPointFromEvent(canvas, e);
+      if (gesture.type === 'draw') {
+        var d = regionDraft.draft;
         if (!d) return;
-        var col = regionClamp(Math.floor(pt.x / ed.cell), 0, ed.cols - 1);
-        var row = regionClamp(Math.floor(pt.y / ed.cell), 0, ed.rows - 1);
-        d.x0 = Math.min(d.startCol, col);
-        d.x1 = Math.max(d.startCol, col) + 1;
-        d.y0 = Math.min(d.startRow, row);
-        d.y1 = Math.max(d.startRow, row) + 1;
-        drawRegionEditor();
-      } else if (g.type === 'move') {
-        var r = ed.rects[ed.selected];
+        if (Math.hypot(pt.sx - gesture.startX, pt.sy - gesture.startY) > 4) gesture.moved = true;
+        var col = regionClamp(Math.floor(pt.sx / m.pitch), 0, m.cols - 1);
+        var row = regionClamp(Math.floor(pt.sy / m.pitch), 0, m.rows - 1);
+        d.x0 = Math.min(d.startCol, col); d.x1 = Math.max(d.startCol, col) + 1;
+        d.y0 = Math.min(d.startRow, row); d.y1 = Math.max(d.startRow, row) + 1;
+      } else if (gesture.type === 'move') {
+        var r = regionDraft.rects[regionDraft.selected];
         if (!r) return;
-        var w = g.orig.x1 - g.orig.x0, hh = g.orig.y1 - g.orig.y0;
-        var nx = regionClamp(Math.round(g.orig.x0 + (pt.x - g.startPx) / ed.cell), 0, ed.cols - w);
-        var ny = regionClamp(Math.round(g.orig.y0 + (pt.y - g.startPy) / ed.cell), 0, ed.rows - hh);
-        r.x0 = nx; r.x1 = nx + w; r.y0 = ny; r.y1 = ny + hh;
-        drawRegionEditor();
-      } else if (g.type === 'resize') {
-        var r2 = ed.rects[ed.selected];
-        if (!r2) return;
-        var gx = regionClamp(Math.round(pt.x / ed.cell), 0, ed.cols);
-        var gy = regionClamp(Math.round(pt.y / ed.cell), 0, ed.rows);
-        if (g.handle.indexOf('w') >= 0) r2.x0 = regionClamp(gx, 0, r2.x1 - 1);
-        if (g.handle.indexOf('e') >= 0) r2.x1 = regionClamp(gx, r2.x0 + 1, ed.cols);
-        if (g.handle.indexOf('n') >= 0) r2.y0 = regionClamp(gy, 0, r2.y1 - 1);
-        if (g.handle.indexOf('s') >= 0) r2.y1 = regionClamp(gy, r2.y0 + 1, ed.rows);
-        updateRegionEditorUi();
-        drawRegionEditor();
+        if (Math.hypot(pt.sx - gesture.startX, pt.sy - gesture.startY) > 4) gesture.moved = true;
+        var w = gesture.orig.x1 - gesture.orig.x0, hh2 = gesture.orig.y1 - gesture.orig.y0;
+        var dx = Math.round((pt.sx - gesture.startX) / m.pitch);
+        var dy = Math.round((pt.sy - gesture.startY) / m.pitch);
+        var nx = regionClamp(gesture.orig.x0 + dx, 0, m.cols - w);
+        var ny = regionClamp(gesture.orig.y0 + dy, 0, m.rows - hh2);
+        r.x0 = nx; r.x1 = nx + w; r.y0 = ny; r.y1 = ny + hh2;
+      } else if (gesture.type === 'resize') {
+        var r2 = regionCopyRect(gesture.orig);
+        var gx = regionClamp(Math.round(pt.sx / m.pitch), 0, m.cols);
+        var gy = regionClamp(Math.round(pt.sy / m.pitch), 0, m.rows);
+        if (gesture.handle.indexOf('w') >= 0) r2.x0 = regionClamp(gx, 0, r2.x1 - 1);
+        if (gesture.handle.indexOf('e') >= 0) r2.x1 = regionClamp(gx, r2.x0 + 1, m.cols);
+        if (gesture.handle.indexOf('n') >= 0) r2.y0 = regionClamp(gy, 0, r2.y1 - 1);
+        if (gesture.handle.indexOf('s') >= 0) r2.y1 = regionClamp(gy, r2.y0 + 1, m.rows);
+        regionDraft.rects[regionDraft.selected] = r2;
       }
+      redrawRegionSurfaces();
+      updateRegionButtons();
     });
-
-    function finishPointer(e, cancelled) {
-      if (!regionEditor.open) return;
-      var idx = pointerIndex(e.pointerId);
-      if (idx < 0) return;
-      var ed = regionEditor;
-      var g = ed.gesture;
-      if (g && g.type === 'pinch') {
-        removePointer(e.pointerId);
-        if (pointers.length < 2) ed.gesture = null;
-        try { c.releasePointerCapture(e.pointerId); } catch (err) {}
-        return;
-      }
-      if (g && g.pointerId === e.pointerId) {
-        if (!cancelled && g.type === 'draw') {
-          var d = ed.draft;
-          if (d) {
-            ed.rects.push({ x0: d.x0, y0: d.y0, x1: d.x1, y1: d.y1 });
-            ed.selected = ed.rects.length - 1;
-          }
-          ed.draft = null;
-          setRegionEditorMode('adjust', false);
-          updateRegionEditorUi();
-          drawRegionEditor();
-        } else if (cancelled && g.type === 'draw') {
-          ed.draft = null;
-          setRegionEditorMode('adjust', false);
-          drawRegionEditor();
-        } else if (g.type === 'move' || g.type === 'resize') {
-          if (cancelled && ed.selected >= 0 && g.orig) {
-            ed.rects[ed.selected] = regionCopyRect(g.orig);
-          }
-          updateRegionEditorUi();
-          drawRegionEditor();
+    function finish(e, cancelled) {
+      if (!gesture || e.pointerId !== gesture.pointerId) return;
+      var g = gesture;
+      gesture = null;
+      regionDraft.gesture = null;
+      if (g.type === 'draw') {
+        if (!cancelled && g.moved && regionDraft.draft) {
+          var d = regionDraft.draft;
+          regionDraft.rects.push({ x0: d.x0, y0: d.y0, x1: d.x1, y1: d.y1 });
+          regionDraft.selected = regionDraft.rects.length - 1;
+          regionDraft.dirty = true;
+        } else if (!cancelled) {
+          regionDraft.selected = -1;
         }
-        ed.gesture = null;
+        regionDraft.draft = null;
+      } else if (g.type === 'move') {
+        if (cancelled) regionDraft.rects[regionDraft.selected] = regionCopyRect(g.orig);
+        else if (g.moved) regionDraft.dirty = true;
+      } else if (g.type === 'resize') {
+        if (cancelled) regionDraft.rects[regionDraft.selected] = regionCopyRect(g.orig);
+        else regionDraft.dirty = true;
       }
-      removePointer(e.pointerId);
-      try { c.releasePointerCapture(e.pointerId); } catch (err) {}
+      updateRegionUi();
+      try { canvas.releasePointerCapture(e.pointerId); } catch (err) {}
     }
-    c.addEventListener('pointerup', function (e) { finishPointer(e, false); });
-    c.addEventListener('pointercancel', function (e) { finishPointer(e, true); });
-    c.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+    canvas.addEventListener('pointerup', function (e) { finish(e, false); });
+    canvas.addEventListener('pointercancel', function (e) { finish(e, true); });
+    canvas.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+  }
+  initRegionCanvas($('senderFrameMap'), false);
+  initRegionCanvas($('regionModalMap'), true);
 
-    c.addEventListener('wheel', function (e) {
-      if (!regionEditor.open) return;
-      e.preventDefault();
-      var ed = regionEditor;
-      var pt = regionEditorPointFromEvent(e);
-      var factor = Math.exp(-e.deltaY * 0.0015);
-      var nz = regionClamp(ed.zoom * factor, 0.08, 3.5);
-      var ratio = nz / ed.zoom;
-      ed.panX = pt.sx - (pt.sx - ed.panX) * ratio;
-      ed.panY = pt.sy - (pt.sy - ed.panY) * ratio;
-      ed.zoom = nz;
-      clampEditorPan();
-      drawRegionEditor();
-    }, { passive: false });
-  })();
-
-  $('regionEditBtn').addEventListener('click', openRegionEditor);
   $('regionClearBtn').addEventListener('click', clearSenderSelection);
-  $('regionModeAdjust').addEventListener('click', function () { setRegionEditorMode('adjust', true); });
-  $('regionModeDraw').addEventListener('click', function () { setRegionEditorMode('draw', true); });
-  $('regionZoomFit').addEventListener('click', fitRegionEditor);
-  $('regionDeleteBtn').addEventListener('click', deleteSelectedEditorRect);
-  $('regionClearAllBtn').addEventListener('click', clearAllEditorRects);
-  $('regionCancelBtn').addEventListener('click', function () { closeRegionEditor(); updateRegionUi(); });
-  $('regionApplyBtn').addEventListener('click', applyRegionFromEditor);
+  $('regionDeleteMainBtn').addEventListener('click', deleteSelectedRegionRect);
+  $('regionDeleteBtn').addEventListener('click', deleteSelectedRegionRect);
+  $('regionClearAllBtn').addEventListener('click', clearDraftRegionRects);
+  $('regionApplyMainBtn').addEventListener('click', applyRegionDraft);
+  $('regionApplyBtn').addEventListener('click', applyRegionDraft);
+  $('regionCancelBtn').addEventListener('click', function () { closeRegionPopup(true); });
+  $('regionModalClose').addEventListener('click', function () { closeRegionPopup(false); });
+  $('regionModal').addEventListener('click', function (e) {
+    if (e.target === $('regionModal')) closeRegionPopup(false);
+  });
+  $('fsMapBtn').addEventListener('click', function (e) {
+    e.stopPropagation();
+    openRegionPopup();
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && regionPopupOpen) {
+      e.preventDefault();
+      e.stopPropagation();
+      closeRegionPopup(true);
+    }
+  }, true);
   window.addEventListener('resize', function () {
-    if (!regionEditor.open) return;
-    resizeRegionEditorCanvas();
-    clampEditorPan();
-    drawRegionEditor();
+    syncRegionDraftForMeta();
+    redrawRegionSurfaces();
   });
   if (window.ResizeObserver) {
-    var regionEditorRo = new ResizeObserver(function () {
-      if (!regionEditor.open) return;
-      resizeRegionEditorCanvas();
-      clampEditorPan();
-      drawRegionEditor();
+    var regionRo = new ResizeObserver(function () {
+      syncRegionDraftForMeta();
+      redrawRegionSurfaces();
     });
-    var regionEditorVp = $('regionEditorViewport');
-    if (regionEditorVp) regionEditorRo.observe(regionEditorVp);
+    var rp = $('regionPanel'); if (rp) regionRo.observe(rp);
+    var rm = $('regionModal'); if (rm) regionRo.observe(rm);
   }
-
 
   /* ============================================================
      接收端
@@ -18261,18 +18420,24 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     }
     c.style.display = 'block';
     var host = c.parentElement;
-    var width = Math.max(120, (host ? host.clientWidth - 12 : c.clientWidth) || 300);
-    var dpr = Math.min(2, window.devicePixelRatio || 1);
+    var grid = frameMapGridForTotal(total);
+    var cols = grid.cols, rows = grid.rows;
+    var scanningPortrait = !!(state.scanning && window.matchMedia && window.matchMedia('(max-width: 760px) and (orientation: portrait)').matches);
+    var scanningLandscape = !!(state.scanning && window.matchMedia && window.matchMedia('(orientation: landscape) and (max-height: 600px)').matches);
+    var maxW = scanningPortrait ? ((window.innerHeight || 800) < 720 ? 142 : 196) : (scanningLandscape ? 118 : 420);
+    var hostW = host ? (host.clientWidth - 10) : 300;
+    var avail = Math.max(120, Math.min(maxW, hostW > 0 ? hostW : maxW));
     var gap = 1;
-    var cell = total > 1800 ? 3 : (total > 700 ? 4 : 5);
+    var cell = Math.max(2, Math.floor((avail - (cols - 1) * gap) / cols));
     var pitch = cell + gap;
-    var cols = Math.max(1, Math.floor((width + gap) / pitch));
-    var rows = Math.ceil(total / cols);
-    var height = Math.max(cell, rows * pitch - gap);
+    var width = cols * pitch - gap;
+    var height = rows * pitch - gap;
+    var dpr = Math.min(2, window.devicePixelRatio || 1);
     c.width = Math.max(1, Math.round(width * dpr));
     c.height = Math.max(1, Math.round(height * dpr));
-    c.style.width = '100%';
+    c.style.width = width + 'px';
     c.style.height = height + 'px';
+    c.__map = { cols: cols, rows: rows, cell: cell, pitch: pitch, width: width, height: height };
     var ctx = c.getContext('2d');
     if (!ctx) return;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -19069,9 +19234,61 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     }
   }
 
+  function isPortraitScanLayout() {
+    return !!(window.matchMedia && window.matchMedia('(max-width: 760px) and (orientation: portrait)').matches);
+  }
+  function setCameraBoxRatioFromStream(stream) {
+    var box = $('cameraBox');
+    if (!box || !stream || !stream.getVideoTracks) return;
+    try {
+      var track = stream.getVideoTracks()[0];
+      var st = track && track.getSettings ? track.getSettings() : {};
+      if (st.width && st.height) {
+        box.dataset.camRatio = String(st.width / st.height);
+        box.style.setProperty('--cam-ratio', st.width + ' / ' + st.height);
+      }
+    } catch (e) {}
+  }
+  function fitPortraitCameraBox() {
+    var box = $('cameraBox');
+    var vd = $('video');
+    if (!box) return;
+    if (!isPortraitScanLayout() && document.body.classList.contains('cam-expanded')) {
+      document.body.classList.remove('cam-expanded');
+    }
+    if (document.body.classList.contains('cam-expanded')) return;
+    if (!state.scanning || state.videoMode || !isPortraitScanLayout()) {
+      box.style.width = '';
+      box.style.height = '';
+      box.style.aspectRatio = '';
+      if (vd) vd.style.objectFit = '';
+      return;
+    }
+    var actual = parseFloat(box.dataset.camRatio || '0') || 0.75;
+    // 个别机型忽略竖屏约束仍给横屏流：容器保持 3:4，画面用 contain 完整显示，避免裁掉二维码。
+    var ratio = (actual >= 0.55 && actual <= 1.0) ? actual : 0.75;
+    var vw = window.innerWidth || 390;
+    var vh = window.innerHeight || 780;
+    var maxW = Math.min(vw - 28, 430);
+    var shortScreen = vh < 720;
+    var maxH = Math.min(Math.floor(vh * (shortScreen ? 0.40 : 0.44)), Math.max(150, vh - (shortScreen ? 400 : 480)));
+    var w = maxW, h = w / ratio;
+    if (h > maxH) { h = maxH; w = h * ratio; }
+    box.style.aspectRatio = 'auto';
+    box.style.width = Math.round(w) + 'px';
+    box.style.height = Math.round(h) + 'px';
+    if (vd) vd.style.objectFit = actual > 1.0 ? 'contain' : 'cover';
+  }
+
   function stopCamera(showIdle) {
     state.scanning = false;
     state.scanBusy = false;
+    document.body.classList.remove('recv-scanning', 'more-open', 'cam-expanded');
+    var mbtn = $('recvMoreBtn'); if (mbtn) mbtn.textContent = '更多设置';
+    var cbox = $('cameraBox');
+    if (cbox) { cbox.style.width = ''; cbox.style.height = ''; cbox.style.aspectRatio = ''; }
+    if (video) video.style.objectFit = '';
+    updateScreenWake();
     stopPhoneLoop();
     if (showIdle !== false) stopPhoneSources();
     cancelScheduledScan();
@@ -19101,7 +19318,12 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     $('scanBtn').disabled = true;
     setRecvStatus('正在请求摄像头…');
     var savedCam = getSavedCameraId();
-    var videoConstraints = {
+    var portraitReq = isPortraitScanLayout();
+    var videoConstraints = portraitReq ? {
+      width: { ideal: 1080 },
+      height: { ideal: 1440 },
+      aspectRatio: { ideal: 3 / 4 }
+    } : {
       width: { ideal: 1920 },
       height: { ideal: 1080 },
       aspectRatio: { ideal: 16 / 9 }
@@ -19111,12 +19333,20 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     var constraints = { audio: false, video: videoConstraints };
     navigator.mediaDevices.getUserMedia(constraints).then(function (stream) {
       state.stream = stream;
+      setCameraBoxRatioFromStream(stream);
       refreshCameraList();
       var activeStream = stream;
       video.srcObject = stream;
       video.setAttribute('playsinline', '');
       video.setAttribute('webkit-playsinline', '');
       video.muted = true;
+      video.addEventListener('loadedmetadata', function () {
+        if (state.stream && !state.videoMode) {
+          setCameraBoxRatioFromStream(state.stream);
+          fitPortraitCameraBox();
+          drawFrameMap();
+        }
+      });
       var p = video.play();
       if (p && p.catch) p.catch(function () {});
       setRecvStatus('正在启动解码器…');
@@ -19133,9 +19363,16 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
         $('cameraIdle').classList.add('hidden');
         $('scanGuide').classList.add('show');
         $('scanBtn').textContent = '扫描中…';
+        document.body.classList.add('recv-scanning');
+        document.body.classList.remove('more-open', 'cam-expanded');
+        fitPortraitCameraBox();
+        drawFrameMap();
+        updateScreenWake();
         var vs = video.videoWidth ? video.videoWidth + '×' + video.videoHeight : '准备中';
         if (state.zxingBroken) {
           setRecvStatus('正在扫描（摄像头 ' + vs + '）· 兼容解码模式 · 建议先试 单码 + 极限粗码');
+        } else if (isPortraitScanLayout()) {
+          setRecvStatus('正在扫描（' + vs + '）· 点取景画面可放大，点“更多设置”调镜头和回传。');
         } else {
           setRecvStatus('正在扫描（摄像头 ' + vs + '）· 横屏让整页二维码铺满取景框。');
         }
@@ -19445,6 +19682,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     state.scanning = true;
     state.starting = false;
     state.complete = false;
+    updateScreenWake();
     state.scanBusy = false;
     state.scanCount = 0;
     state.missStreak = 0;
@@ -19529,6 +19767,38 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     }
     updatePhoneSoundBtn();
   });
+
+  (function initPortraitRecvUi() {
+    var moreBtn = $('recvMoreBtn');
+    if (moreBtn) {
+      moreBtn.addEventListener('click', function () {
+        var open = document.body.classList.toggle('more-open');
+        moreBtn.textContent = open ? '收起设置' : '更多设置';
+      });
+    }
+    var shrinkBtn = $('camShrinkBtn');
+    if (shrinkBtn) {
+      shrinkBtn.addEventListener('click', function (e) {
+        e.stopPropagation();
+        document.body.classList.remove('cam-expanded');
+        fitPortraitCameraBox();
+      });
+    }
+    var box = $('cameraBox');
+    if (box) {
+      box.addEventListener('click', function (e) {
+        if (e.target && e.target.closest && e.target.closest('button, select, label, input')) return;
+        if (!state.scanning || state.videoMode || !isPortraitScanLayout()) return;
+        if (document.body.classList.contains('cam-expanded')) {
+          document.body.classList.remove('cam-expanded');
+          fitPortraitCameraBox();
+        } else {
+          document.body.classList.add('cam-expanded');
+          var vv = $('video'); if (vv) vv.style.objectFit = 'contain';
+        }
+      });
+    }
+  })();
 
   function resetReceive() {
     stopCamera(true);
