@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' blob: data:; media-src blob: data:; connect-src 'none'; font-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; worker-src 'self'; manifest-src 'self'">
-<title>二维码文本桥 · 离线扫码端 · v2.0-beta6.3</title>
+<title>二维码文本桥 · 离线扫码端 · v2.0-beta6.4</title>
 
 <meta name="theme-color" content="#0b1220">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -1133,7 +1133,7 @@
 <div class="app">
   <header class="top">
     <div class="brand">
-      <h1>二维码文本桥 <span class="ver-badge">v2.0-beta6.3</span></h1>
+      <h1>二维码文本桥 <span class="ver-badge">v2.0-beta6.4</span></h1>
       <span class="pwa-badge" id="pwaBadge">正在准备离线包…</span>
       <p>把文字、图片或文件放到一端，用摄像头取走。支持一页多码（最多 8 码/页）动态轮播，局域网离线可用、不装软件。</p>
     </div>
@@ -17747,6 +17747,10 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     stream: null,
     starting: false,
     cameraRun: 0,
+    cameraFlip: false,
+    cameraFlipTried: false,
+    cameraMismatch: false,
+    orientationSynced: false,
     scanning: false,
     videoMode: false,
     videoRunId: 0,
@@ -19048,6 +19052,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
   async function scanLoop() {
     if (!state.scanning || state.complete || state.scanBusy) return;
     state.scanBusy = true;
+    if (maybeCorrectCameraOrientation()) { state.scanBusy = false; return; }
     state.scanBatch = [];
     var t0 = performance.now();
     var vw = video.videoWidth || 0;
@@ -19238,17 +19243,79 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
   function isPortraitScanLayout() {
     return !!(window.matchMedia && window.matchMedia('(max-width: 760px) and (orientation: portrait)').matches);
   }
+  function isFramePortrait() {
+    var vw = video && video.videoWidth ? video.videoWidth : 0;
+    var vh = video && video.videoHeight ? video.videoHeight : 0;
+    if (!vw || !vh) return null;
+    if (Math.abs(vw - vh) / Math.max(vw, vh) < 0.12) return null;
+    return vh > vw;
+  }
   function setCameraBoxRatioFromStream(stream) {
     var box = $('cameraBox');
-    if (!box || !stream || !stream.getVideoTracks) return;
+    if (!box) return;
     try {
-      var track = stream.getVideoTracks()[0];
-      var st = track && track.getSettings ? track.getSettings() : {};
-      if (st.width && st.height) {
-        box.dataset.camRatio = String(st.width / st.height);
-        box.style.setProperty('--cam-ratio', st.width + ' / ' + st.height);
+      // 以视频帧真实方向为准（比 track.getSettings 可靠）；帧还没出时退回 settings
+      var fw = video && video.videoWidth ? video.videoWidth : 0;
+      var fh = video && video.videoHeight ? video.videoHeight : 0;
+      if (!fw || !fh) {
+        var track = stream && stream.getVideoTracks ? stream.getVideoTracks()[0] : null;
+        var st = track && track.getSettings ? track.getSettings() : {};
+        fw = st.width || 0;
+        fh = st.height || 0;
+      }
+      if (fw && fh) {
+        box.dataset.camRatio = String(fw / fh);
+        box.style.setProperty('--cam-ratio', fw + ' / ' + fh);
       }
     } catch (e) {}
+  }
+  function clearVideoRotation() {
+    if (!video) return;
+    video.classList.remove('cam-rot90');
+    video.style.position = '';
+    video.style.left = '';
+    video.style.top = '';
+    video.style.width = '';
+    video.style.height = '';
+    video.style.transform = '';
+    video.style.objectFit = '';
+  }
+  function applyVideoRotation() {
+    if (!video) return;
+    var box = $('cameraBox');
+    if (!box) return;
+    if (!state.cameraMismatch || !state.scanning || state.videoMode) { clearVideoRotation(); return; }
+    var bw = box.clientWidth, bh = box.clientHeight;
+    if (!bw || !bh) { clearVideoRotation(); return; }
+    // 帧方向和屏幕布局差 90° 时：把 video 旋转 90° 显示并撑满取景框（解码仍抓原始帧，不受影响）
+    video.classList.add('cam-rot90');
+    video.style.position = 'absolute';
+    video.style.left = '50%';
+    video.style.top = '50%';
+    video.style.width = bh + 'px';
+    video.style.height = bw + 'px';
+    video.style.transform = 'translate(-50%,-50%) rotate(90deg)';
+    video.style.objectFit = 'contain';
+  }
+  function maybeCorrectCameraOrientation() {
+    if (!state.scanning || state.videoMode || state.starting || !state.stream) return false;
+    var fp = isFramePortrait();
+    if (fp === null) return false;
+    var mismatch = fp !== isPortraitScanLayout();
+    if (mismatch && !state.cameraFlipTried) {
+      // 有些手机浏览器会把取流方向给反（竖屏给横帧、横屏给竖帧）：翻转宽高约束重取一次
+      state.cameraFlipTried = true;
+      state.cameraFlip = !state.cameraFlip;
+      stopCamera(false);
+      startCamera();
+      return true;
+    }
+    if (state.orientationSynced && state.cameraMismatch === mismatch) return false;
+    state.orientationSynced = true;
+    state.cameraMismatch = mismatch;
+    fitPortraitCameraBox();
+    applyVideoRotation();
+    return false;
   }
   function fitPortraitCameraBox() {
     var box = $('cameraBox');
@@ -19257,16 +19324,17 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     if (!isPortraitScanLayout() && document.body.classList.contains('cam-expanded')) {
       document.body.classList.remove('cam-expanded');
     }
-    if (document.body.classList.contains('cam-expanded')) return;
+    if (document.body.classList.contains('cam-expanded')) { applyVideoRotation(); return; }
     if (!state.scanning || state.videoMode || !isPortraitScanLayout()) {
       box.style.width = '';
       box.style.height = '';
       box.style.aspectRatio = '';
-      if (vd) vd.style.objectFit = '';
+      applyVideoRotation();
       return;
     }
-    var actual = parseFloat(box.dataset.camRatio || '0') || 0.75;
-    var ratio = (actual >= 0.55 && actual <= 1.0) ? actual : 0.75;
+    var actual = parseFloat(box.dataset.camRatio || '0') || 0;
+    if (actual > 1) actual = 1 / actual;
+    var ratio = (actual >= 0.5 && actual <= 1.0) ? actual : 0.75;
     var vw = window.innerWidth || 390;
     var vh = window.innerHeight || 780;
     var maxW = Math.min(vw - 28, 430);
@@ -19278,6 +19346,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     box.style.width = Math.round(w) + 'px';
     box.style.height = Math.round(h) + 'px';
     if (vd) vd.style.objectFit = 'contain';
+    applyVideoRotation();
   }
 
   function stopCamera(showIdle) {
@@ -19285,12 +19354,19 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     state.starting = false;
     state.scanning = false;
     state.scanBusy = false;
+    if (showIdle !== false) {
+      state.cameraFlip = false;
+      state.cameraFlipTried = false;
+      state.cameraMismatch = false;
+      state.orientationSynced = false;
+    }
     if ($('scanBtn')) $('scanBtn').disabled = false;
     document.body.classList.remove('recv-scanning', 'more-open', 'cam-expanded');
     var mbtn = $('recvMoreBtn'); if (mbtn) mbtn.textContent = '更多设置';
     var cbox = $('cameraBox');
     if (cbox) { cbox.style.width = ''; cbox.style.height = ''; cbox.style.aspectRatio = ''; }
     if (video) video.style.objectFit = '';
+    clearVideoRotation();
     updateScreenWake();
     stopPhoneLoop();
     if (showIdle !== false) stopPhoneSources();
@@ -19318,20 +19394,20 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     }
     if (state.scanning || state.starting) return;
     state.starting = true;
+    state.orientationSynced = false;
     var runId = (state.cameraRun = (state.cameraRun || 0) + 1);
     $('scanBtn').disabled = true;
     setRecvStatus('正在请求摄像头…');
     var savedCam = getSavedCameraId();
-    var portraitReq = isPortraitScanLayout();
     // 统一 1080P 16:9：竖屏取 1080×1920（9:16），横屏取 1920×1080（16:9）。
-    var videoConstraints = portraitReq ? {
+    // 不在约束里写 aspectRatio（部分手机浏览器会按它把方向给反）；实际方向以 videoWidth/videoHeight 校验，反了自动翻转重取。
+    var wantPortrait = isPortraitScanLayout() !== !!state.cameraFlip;
+    var videoConstraints = wantPortrait ? {
       width: { ideal: 1080 },
-      height: { ideal: 1920 },
-      aspectRatio: { ideal: 9 / 16 }
+      height: { ideal: 1920 }
     } : {
       width: { ideal: 1920 },
-      height: { ideal: 1080 },
-      aspectRatio: { ideal: 16 / 9 }
+      height: { ideal: 1080 }
     };
     if (savedCam) videoConstraints.deviceId = { exact: savedCam };
     else videoConstraints.facingMode = { ideal: 'environment' };
@@ -19352,6 +19428,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
         if (state.stream && !state.videoMode) {
           setCameraBoxRatioFromStream(state.stream);
           fitPortraitCameraBox();
+          maybeCorrectCameraOrientation();
           drawFrameMap();
         }
       });
@@ -19375,6 +19452,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
         document.body.classList.remove('more-open', 'cam-expanded');
         fitPortraitCameraBox();
         drawFrameMap();
+        if (maybeCorrectCameraOrientation()) return;
         updateScreenWake();
         var vs = video.videoWidth ? video.videoWidth + '×' + video.videoHeight : '准备中';
         if (state.zxingBroken) {
@@ -19428,6 +19506,28 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       stopCamera(true);
     });
   }
+
+  /* 手机横竖屏切换：正在扫码时重新取对应方向的 1080P 流，并重新探测方向 */
+  (function () {
+    var lastPortrait = isPortraitScanLayout();
+    var resizeTimer = 0;
+    window.addEventListener('resize', function () {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(function () {
+        var nowPortrait = isPortraitScanLayout();
+        if (nowPortrait === lastPortrait) return;
+        lastPortrait = nowPortrait;
+        if (state.scanning && !state.videoMode) {
+          state.cameraFlip = false;
+          state.cameraFlipTried = false;
+          state.cameraMismatch = false;
+          state.orientationSynced = false;
+          stopCamera(false);
+          startCamera();
+        }
+      }, 350);
+    });
+  })();
 
   /* ---------- 本地视频逐帧读码（静音、不上传网络） ---------- */
   function stopVideoFileScan() {
@@ -19805,6 +19905,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
         } else {
           document.body.classList.add('cam-expanded');
           var vv = $('video'); if (vv) vv.style.objectFit = 'contain';
+          requestAnimationFrame(applyVideoRotation);
         }
       });
     }
