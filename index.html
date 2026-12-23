@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' blob: data:; media-src blob: data:; connect-src 'none'; font-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; worker-src 'self'; manifest-src 'self'">
-<title>二维码文本桥 · 离线扫码端 · v2.0-beta6</title>
+<title>二维码文本桥 · 离线扫码端 · v2.0-beta6.1</title>
 
 <meta name="theme-color" content="#0b1220">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -978,7 +978,7 @@
       cursor: zoom-in;
     }
     body.recv-scanning.cam-expanded .camera-box { cursor: zoom-out; }
-    body.recv-scanning #video { object-fit: cover; }
+    body.recv-scanning #video { object-fit: contain; }
     body.recv-scanning .camera-pick,
     body.recv-scanning .sound-settings,
     body.recv-scanning #videoPickBtn,
@@ -1133,7 +1133,7 @@
 <div class="app">
   <header class="top">
     <div class="brand">
-      <h1>二维码文本桥 <span class="ver-badge">v2.0-beta6</span></h1>
+      <h1>二维码文本桥 <span class="ver-badge">v2.0-beta6.1</span></h1>
       <span class="pwa-badge" id="pwaBadge">正在准备离线包…</span>
       <p>把文字、图片或文件放到一端，用摄像头取走。支持一页多码（最多 8 码/页）动态轮播，局域网离线可用、不装软件。</p>
     </div>
@@ -17746,6 +17746,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
   var state = {
     stream: null,
     starting: false,
+    cameraRun: 0,
     scanning: false,
     videoMode: false,
     videoRunId: 0,
@@ -19128,11 +19129,11 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
           if (now - state.lastDiagAt > 900) {
             state.lastDiagAt = now;
             if (state.zxingBroken) {
-              setRecvStatus('正在扫描 · 摄像头 ' + vw + '×' + vh + ' · 兼容解码 ' + Math.round(state.lastDecodeMs) + ' ms'
+              setRecvStatus('正在扫描 · 摄像头 ' + vw + '×' + vh + cameraAspectTag(vw, vh) + ' · 兼容解码 ' + Math.round(state.lastDecodeMs) + ' ms'
                 + (state.zxingError ? ' · WASM不可用' : '')
                 + (state.lastScanError ? ' · ' + state.lastScanError.slice(0, 48) : ''), state.lastScanError ? 'error' : '');
             } else {
-              setRecvStatus('正在扫描 · 摄像头 ' + vw + '×' + vh + ' · 解码 ' + Math.round(state.lastDecodeMs) + ' ms'
+              setRecvStatus('正在扫描 · 摄像头 ' + vw + '×' + vh + cameraAspectTag(vw, vh) + ' · 解码 ' + Math.round(state.lastDecodeMs) + ' ms'
                 + (state.zxingError ? ' · 切换兼容解码：' + state.zxingError.slice(0, 48) : ''));
             }
           }
@@ -19237,15 +19238,100 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
   function isPortraitScanLayout() {
     return !!(window.matchMedia && window.matchMedia('(max-width: 760px) and (orientation: portrait)').matches);
   }
+  function stopStreamTracks(stream) {
+    if (!stream) return;
+    try { stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
+  }
+  function cameraStreamSize(stream) {
+    var out = { w: 0, h: 0, ratio: 0 };
+    if (!stream) return out;
+    try {
+      var track = stream.getVideoTracks ? stream.getVideoTracks()[0] : null;
+      var st = track && track.getSettings ? track.getSettings() : {};
+      if (st.width && st.height) {
+        out.w = st.width; out.h = st.height; out.ratio = st.width / st.height;
+      }
+    } catch (e) {}
+    return out;
+  }
+  function isFullSensorFourThree(ratio) {
+    // 4:3 传感器在竖屏/横屏下可能是 3:4 或 4:3，两种方向都算全幅。
+    return !!(ratio > 0 && ((ratio >= 1.27 && ratio <= 1.40) || (ratio >= 0.71 && ratio <= 0.79)));
+  }
+  function cameraAspectTag(vw, vh) {
+    if (!isPortraitScanLayout() || !vw || !vh) return '';
+    return isFullSensorFourThree(vw / vh) ? ' · 4:3全幅' : ' · 未裁边';
+  }
+  function buildCameraAttempts(savedCam, portraitReq) {
+    var base = savedCam ? { deviceId: { exact: savedCam } } : { facingMode: { ideal: 'environment' } };
+    function mix(extra) {
+      var o = {};
+      for (var k in base) if (Object.prototype.hasOwnProperty.call(base, k)) o[k] = base[k];
+      for (var k2 in extra) if (Object.prototype.hasOwnProperty.call(extra, k2)) o[k2] = extra[k2];
+      return o;
+    }
+    var list = [];
+    if (portraitReq) {
+      // 先强制 4:3 全幅：部分浏览器按传感器原生横向解释，部分按竖屏解释，两种都试。
+      list.push(mix({ width: { ideal: 1920 }, height: { ideal: 1440 }, aspectRatio: { exact: 4 / 3 } }));
+      list.push(mix({ width: { ideal: 1440 }, height: { ideal: 1920 }, aspectRatio: { exact: 3 / 4 } }));
+      // 再退到 ideal 约束（仍优先 4:3 全幅）。
+      list.push(mix({ width: { ideal: 1440 }, height: { ideal: 1920 }, aspectRatio: { ideal: 3 / 4 } }));
+      list.push(mix({ width: { ideal: 1920 }, height: { ideal: 1440 }, aspectRatio: { ideal: 4 / 3 } }));
+    } else {
+      list.push(mix({ width: { ideal: 1920 }, height: { ideal: 1440 }, aspectRatio: { exact: 4 / 3 } }));
+      list.push(mix({ width: { ideal: 1920 }, height: { ideal: 1440 }, aspectRatio: { ideal: 4 / 3 } }));
+      list.push(mix({ width: { ideal: 1920 }, height: { ideal: 1080 }, aspectRatio: { ideal: 16 / 9 } }));
+    }
+    list.push(base);
+    return list;
+  }
+  function openCameraStream(savedCam, portraitReq, isActive) {
+    var attempts = buildCameraAttempts(savedCam, portraitReq);
+    return (async function () {
+      var fallbackConstraint = null;
+      var lastErr = null;
+      for (var i = 0; i < attempts.length; i++) {
+        if (!isActive()) { var ae = new Error('camera request cancelled'); ae.name = 'AbortError'; throw ae; }
+        var st = null;
+        try {
+          st = await navigator.mediaDevices.getUserMedia({ audio: false, video: attempts[i] });
+        } catch (e) {
+          lastErr = e;
+          var nm = e && e.name ? e.name : '';
+          if (nm === 'NotAllowedError' || nm === 'SecurityError' || nm === 'NotFoundError' || nm === 'DevicesNotFoundError') throw e;
+          continue;
+        }
+        if (!isActive()) { stopStreamTracks(st); var ae2 = new Error('camera request cancelled'); ae2.name = 'AbortError'; throw ae2; }
+        var info = cameraStreamSize(st);
+        if (isFullSensorFourThree(info.ratio)) return st;
+        // 不是 4:3 全幅：先关掉释放摄像头，记住这一路作为最终兜底，再试下一组约束。
+        if (!fallbackConstraint) fallbackConstraint = attempts[i];
+        stopStreamTracks(st);
+      }
+      if (fallbackConstraint && isActive()) {
+        try {
+          var fb = await navigator.mediaDevices.getUserMedia({ audio: false, video: fallbackConstraint });
+          if (!isActive()) { stopStreamTracks(fb); var ae3 = new Error('camera request cancelled'); ae3.name = 'AbortError'; throw ae3; }
+          return fb;
+        } catch (e2) { lastErr = e2; }
+      }
+      throw lastErr || new Error('无法启动摄像头');
+    })();
+  }
   function setCameraBoxRatioFromStream(stream) {
     var box = $('cameraBox');
     if (!box || !stream || !stream.getVideoTracks) return;
     try {
-      var track = stream.getVideoTracks()[0];
-      var st = track && track.getSettings ? track.getSettings() : {};
-      if (st.width && st.height) {
-        box.dataset.camRatio = String(st.width / st.height);
-        box.style.setProperty('--cam-ratio', st.width + ' / ' + st.height);
+      var auto = cameraStreamSize(stream);
+      var vw = video && video.videoWidth ? video.videoWidth : 0;
+      var vh = video && video.videoHeight ? video.videoHeight : 0;
+      if (vw > 0 && vh > 0) {
+        box.dataset.camRatio = String(vw / vh);
+        box.style.setProperty('--cam-ratio', vw + ' / ' + vh);
+      } else if (auto.w && auto.h) {
+        box.dataset.camRatio = String(auto.w / auto.h);
+        box.style.setProperty('--cam-ratio', auto.w + ' / ' + auto.h);
       }
     } catch (e) {}
   }
@@ -19277,12 +19363,15 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     box.style.aspectRatio = 'auto';
     box.style.width = Math.round(w) + 'px';
     box.style.height = Math.round(h) + 'px';
-    if (vd) vd.style.objectFit = actual > 1.0 ? 'contain' : 'cover';
+    if (vd) vd.style.objectFit = 'contain';
   }
 
   function stopCamera(showIdle) {
+    state.cameraRun = (state.cameraRun || 0) + 1;
+    state.starting = false;
     state.scanning = false;
     state.scanBusy = false;
+    if ($('scanBtn')) $('scanBtn').disabled = false;
     document.body.classList.remove('recv-scanning', 'more-open', 'cam-expanded');
     var mbtn = $('recvMoreBtn'); if (mbtn) mbtn.textContent = '更多设置';
     var cbox = $('cameraBox');
@@ -19315,27 +19404,21 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     }
     if (state.scanning || state.starting) return;
     state.starting = true;
+    var runId = (state.cameraRun = (state.cameraRun || 0) + 1);
     $('scanBtn').disabled = true;
-    setRecvStatus('正在请求摄像头…');
+    setRecvStatus('正在请求摄像头（优先 4:3 全幅）…');
     var savedCam = getSavedCameraId();
     var portraitReq = isPortraitScanLayout();
-    var videoConstraints = portraitReq ? {
-      width: { ideal: 1080 },
-      height: { ideal: 1440 },
-      aspectRatio: { ideal: 3 / 4 }
-    } : {
-      width: { ideal: 1920 },
-      height: { ideal: 1080 },
-      aspectRatio: { ideal: 16 / 9 }
-    };
-    if (savedCam) videoConstraints.deviceId = { exact: savedCam };
-    else videoConstraints.facingMode = { ideal: 'environment' };
-    var constraints = { audio: false, video: videoConstraints };
-    navigator.mediaDevices.getUserMedia(constraints).then(function (stream) {
+    openCameraStream(savedCam, portraitReq, function () { return runId === state.cameraRun && !state.videoMode; }).then(function (stream) {
+      if (runId !== state.cameraRun || state.videoMode) { stopStreamTracks(stream); return; }
       state.stream = stream;
       setCameraBoxRatioFromStream(stream);
       refreshCameraList();
       var activeStream = stream;
+      var streamInfo = cameraStreamSize(stream);
+      if (portraitReq && !isFullSensorFourThree(streamInfo.ratio)) {
+        setRecvStatus('当前浏览器只提供了 ' + streamInfo.w + '×' + streamInfo.h + ' 画面（非 4:3 全幅），已按完整画面显示、不裁边；可点“更多设置”换镜头。');
+      }
       video.srcObject = stream;
       video.setAttribute('playsinline', '');
       video.setAttribute('webkit-playsinline', '');
@@ -19369,10 +19452,13 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
         drawFrameMap();
         updateScreenWake();
         var vs = video.videoWidth ? video.videoWidth + '×' + video.videoHeight : '准备中';
+        var actualRatio = (video.videoWidth && video.videoHeight) ? (video.videoWidth / video.videoHeight) : cameraStreamSize(activeStream).ratio;
         if (state.zxingBroken) {
           setRecvStatus('正在扫描（摄像头 ' + vs + '）· 兼容解码模式 · 建议先试 单码 + 极限粗码');
+        } else if (isPortraitScanLayout() && !isFullSensorFourThree(actualRatio)) {
+          setRecvStatus('正在扫描（' + vs + '）· 当前浏览器只给非 4:3 画面，已完整显示不裁边；可在“更多设置”换镜头。');
         } else if (isPortraitScanLayout()) {
-          setRecvStatus('正在扫描（' + vs + '）· 点取景画面可放大，点“更多设置”调镜头和回传。');
+          setRecvStatus('正在扫描（' + vs + ' · 4:3 全幅）· 点取景画面可放大，点“更多设置”调镜头和回传。');
         } else {
           setRecvStatus('正在扫描（摄像头 ' + vs + '）· 横屏让整页二维码铺满取景框。');
         }
@@ -19396,9 +19482,11 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
         setRecvStatus('解码器启动失败：' + errText(e), 'error');
       });
     }).catch(function (err) {
+      if (runId !== state.cameraRun) return;
       state.starting = false;
       $('scanBtn').disabled = false;
       var name = err && err.name ? err.name : '';
+      if (name === 'AbortError') return;
       if (savedCam && name !== 'NotAllowedError' && name !== 'SecurityError') {
         // 上次记住的摄像头不在了（换机/系统改了编号）：清掉记忆，自动退回后置摄像头
         saveCameraId('');
