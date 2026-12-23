@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' blob: data:; media-src blob: data:; connect-src 'none'; font-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; worker-src 'self'; manifest-src 'self'">
-<title>二维码文本桥 · 离线扫码端 · v1.8</title>
+<title>二维码文本桥 · 离线扫码端 · v2.0-beta</title>
 
 <meta name="theme-color" content="#0b1220">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -645,6 +645,29 @@
     background: linear-gradient(90deg, #45d6c2, #7aa7ff);
     transition: width .18s ease;
   }
+  .frame-map-wrap {
+    margin-top: 6px;
+    padding: 6px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: #0c1627;
+  }
+  .frame-map { display: block; width: 100%; height: 0; }
+  .frame-map-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 12px;
+    margin-top: 7px;
+    color: var(--muted);
+    font-size: 11px;
+    line-height: 1.3;
+  }
+  .frame-map-legend span { display: inline-flex; align-items: center; gap: 4px; }
+  .fm-swatch { display: inline-block; width: 9px; height: 9px; border-radius: 2px; }
+  .fm-green { background: #2fd46f; }
+  .fm-red { background: #ef4444; }
+  .fm-gray { background: #55657a; }
+  .fm-pointer { background: transparent; border: 2px solid #ffd84d; width: 7px; height: 7px; }
   .receive-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 12px; }
   .sound-settings { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin-top: 9px; }
   .sound-settings label { display: flex; gap: 5px; align-items: center; color: var(--muted); font-size: 12px; }
@@ -808,7 +831,7 @@
 <div class="app">
   <header class="top">
     <div class="brand">
-      <h1>二维码文本桥 <span class="ver-badge">v1.8</span></h1>
+      <h1>二维码文本桥 <span class="ver-badge">v2.0-beta</span></h1>
       <span class="pwa-badge" id="pwaBadge">正在准备离线包…</span>
       <p>把文字、图片或文件放到一端，用摄像头取走。支持一页多码（最多 8 码/页）动态轮播，局域网离线可用、不装软件。</p>
     </div>
@@ -930,8 +953,8 @@
         </div>
       </div>
       <div class="fix-row" id="fixRow">
-        <label class="fix-label" for="fixCodeInput">补帧数字</label>
-        <input class="fix-input" id="fixCodeInput" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" placeholder="只打数字、+、-，例：7922+1-12">
+        <label class="fix-label" for="fixCodeInput">补帧补码</label>
+        <input class="fix-input" id="fixCodeInput" type="text" inputmode="text" autocomplete="off" spellcheck="false" autocapitalize="characters" placeholder="数字码例：7922+1-12；字母码例：ABCDEFGH">
         <select class="mic-select" id="micSelect" title="选择电脑麦克风"><option value="">默认麦克风</option></select>
         <button class="btn small ghost" id="soundBtn" type="button">听音：关</button>
         <span class="mic-level" id="micLevel" title="麦克风实时电平">电平 --</span>
@@ -939,7 +962,7 @@
         <span class="status" id="fixStatus"></span>
         <button class="fs-exit" id="fsExitBtn" type="button">退出全屏 (Esc)</button>
       </div>
-      <div class="fix-hint">“听音：开”时电脑麦克风会听手机发出的回传音，自动补播缺帧，并在下面状态行实时显示听到的结果；左边可直接选麦克风并看实时电平。手机端可切换回传速度和音量，电脑端会自动识别。手动输数字补帧码也仍可用。全屏时输入框固定在屏幕底部、自动聚焦。</div>
+      <div class="fix-hint">“听音：开”时电脑麦克风会听手机发出的回传音，自动补播缺帧；手输补码时数字码只打数字和 + -，字母码只打 A–Z（大小写均可），不要混输。全屏时输入框固定在屏幕底部、自动聚焦。</div>
       <div class="qr-wrap">
         <canvas id="qrCanvas" aria-label="动态二维码"></canvas>
       </div>
@@ -971,14 +994,22 @@
             <span id="progressText">等待扫码</span>
             <span id="progressPct">0%</span>
           </div>
-          <div class="progress-track"><div class="progress-bar" id="progressBar"></div></div>
+          <div class="frame-map-wrap">
+            <canvas class="frame-map" id="frameMap" aria-label="帧扫描盘面图：绿=已扫，红=确定没扫，灰=还没扫到，黄框=当前指针"></canvas>
+          </div>
+          <div class="frame-map-legend">
+            <span><i class="fm-swatch fm-green"></i>已扫</span>
+            <span><i class="fm-swatch fm-red"></i>确定没扫</span>
+            <span><i class="fm-swatch fm-gray"></i>还没扫到</span>
+            <span><i class="fm-swatch fm-pointer"></i>当前指针</span>
+          </div>
         </div>
         <div class="missing-panel" id="missingPanel">
           <div class="missing-title" id="missingTitle">等待读取帧…</div>
           <div class="missing-list" id="missingList"></div>
-          <div class="fix-code-label">电脑端直接输入这串数字（只按小键盘数字、+、-，最后按回车）：</div>
+          <div class="fix-code-label">电脑端直接输入这串补码（数字码用数字和 + -，字母码只按 A–Z，最后按回车）：</div>
           <div class="fix-code-view" id="fixCodeOut" aria-live="polite"></div>
-          <div class="fix-hint" id="recvFixHint">第一轮还在收新码时不会催补码；播完一轮仍有缺帧才提示。电脑端开着“听音”会自动补帧，也能全屏手输。</div>
+          <div class="fix-hint" id="recvFixHint">扫码一开始就实时显示当前缺帧补码，并随新扫到的帧更新，不用等第一轮播完。</div>
         </div>
         <div class="receive-actions">
           <button class="btn primary" id="scanBtn" type="button">开始扫描</button>
@@ -1013,7 +1044,7 @@
       <li>摄像头垃圾、码点看不清时：发送端选“单码 / 2 码页”＋“超低密度 / 极限粗码”。码会明显变大变稀疏，但总帧数更多、一轮更久；往中间档调直到能稳定识别。</li>
           <li>多码极速页建议手机横屏、离屏幕近一点，让整页二维码铺满取景框。</li>
           <li>若安卓默认调到长焦镜头、要跑很远才能扫，点取景框左上角“镜头”换主摄/广角；选择会自动记住。</li>
-          <li>若某一页比较糊，轻轻前后移动手机重新对焦；漏掉的帧会在下一轮补上。第一轮还在收新码时不会提示补码，播完一轮仍有缺帧才弹出补码提示。</li>
+          <li>若某一页比较糊，轻轻前后移动手机重新对焦；漏掉的帧会在下一轮补上。缺帧补码从扫码开始就实时显示并随进度更新，不用等第一轮播完。</li>
           <li>电脑端或手机端都可以点“上传视频读码”：选一段本地录好的二维码视频逐帧解码，不上传网络；视频保持静音不播放声音，回传音在视频读码时强制关闭。</li>
           <li>回传速度默认“稳妥”。电脑识别不出时，先把手机音量调大，再依次试“标准 / 稳妥 / 极稳”；环境很好才用“极速”。只回传缺帧信息，不含正文。</li>
           <li>第一次联网打开并等顶部显示“离线包已就绪”后，Safari 点“分享 → 添加到主屏幕”。以后从桌面图标打开，飞行模式也能扫码。</li>
@@ -13602,10 +13633,17 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     k = Math.min(k, n - k);
     var r = 1;
     for (var i = 1; i <= k; i++) {
-      r = Math.round(r * (n - k + i) / i);
+      // 先判断结果是否会触顶，避免大 cap 下乘法超过 JS 安全整数范围
+      var denom = n - k + i;
+      if (combWouldCap(r, denom, i, cap)) return cap;
+      r = Math.round(r * denom / i);
       if (r >= cap) return cap;
     }
     return r;
+  }
+  function combWouldCap(r, denom, i, cap) {
+    if (r >= cap) return true;
+    return r >= Math.ceil(cap * i / denom);
   }
 
   // 组合数排名：把最多 15 个缺帧号压进 26 bit（按 colex 顺序）
@@ -13625,10 +13663,11 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     return rank;
   }
 
-  function unrankSubset(rank, m, total) {
-    if (!(m >= 1 && m <= AUDIO_EXACT_MAX) || !isFinite(rank) || rank < 0 || rank >= AUDIO_RANK_LIMIT) return null;
+  function unrankSubset(rank, m, total, cap) {
+    var lim = cap || AUDIO_RANK_LIMIT;
+    if (!(m >= 1 && m <= AUDIO_EXACT_MAX) || !isFinite(rank) || rank < 0 || rank >= lim) return null;
     if (total < m) return null;
-    if (combLimited(total, m, AUDIO_RANK_LIMIT) <= rank) return null;
+    if (combLimited(total, m, lim) <= rank) return null;
     var out = [];
     var r = rank;
     var maxX = total - 1;
@@ -13636,13 +13675,13 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       var lo = i - 1, hi = maxX, best = -1;
       while (lo <= hi) {
         var mid = (lo + hi) >> 1;
-        var c = combLimited(mid, i, AUDIO_RANK_LIMIT);
+        var c = combLimited(mid, i, lim);
         if (c <= r) { best = mid; lo = mid + 1; }
         else hi = mid - 1;
       }
       if (best < 0) return null;
       out.push(best + 1);
-      r -= combLimited(best, i, AUDIO_RANK_LIMIT);
+      r -= combLimited(best, i, lim);
       maxX = best - 1;
     }
     if (r !== 0) return null;
@@ -14300,9 +14339,14 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
   var MAGIC_0 = 0x51; // Q
   var MAGIC_1 = 0x54; // T
   var VERSION_3 = 0x03;
+  var VERSION_4 = 0x04; // 数据帧高 3 位携带每页网格数，供接收端画绿/红/灰盘面图
   var PARITY_GROUP_PAGES = 8;
   var PARITY_FLAG = 0x8000;
   var FIX_BLOCK_LIMIT = 26; // 最多 26 块：位图十进制最多 8 位，整串数字码最多 14 位
+  var LETTER_BASE = 26;
+  var LETTER_MAX_PAYLOAD = 10;
+  var LETTER_RANK_LIMIT = Math.pow(LETTER_BASE, LETTER_MAX_PAYLOAD);
+  var LETTER_BLOCK_LIMIT = 47; // 26^10 可覆盖 47 bit 位图（2^47 < 26^10）
 
   function blockLayoutForTotal(total) {
     var blockSize = Math.max(1, Math.ceil(total / FIX_BLOCK_LIMIT));
@@ -14319,6 +14363,22 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       if (b >= 0 && b < lay.blockCount) bitmap = bitmap | (1 << b);
     }
     return bitmap >>> 0;
+  }
+
+  function buildBitmapFromMissingWithLimit(missing, total, limit) {
+    var blockSize = Math.max(1, Math.ceil(total / limit));
+    var blockCount = Math.ceil(total / blockSize);
+    var seen = {};
+    var bitmap = 0;
+    for (var i = 0; i < missing.length; i++) {
+      var b = Math.floor((missing[i] - 1) / blockSize);
+      if (b >= 0 && b < blockCount && !seen[b]) {
+        seen[b] = 1;
+        // 47 块超过 32 位，不能用位运算，直接加 2^b（结果 < 2^47，仍在安全整数内）
+        bitmap += Math.pow(2, b);
+      }
+    }
+    return bitmap;
   }
 
   function decodeBlockBitmapWithLimit(bitmap, total, maxBlocks) {
@@ -14373,6 +14433,69 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       return tag + '++' + packet.count + '-' + packet.data;
     }
     return tag + '+0' + packet.data;
+  }
+
+  /* ---------- 显示用补码：少缺用纯数字，多缺用纯字母（26 进制，10 位上限） ---------- */
+  function encodeLetterTag(tagNum) {
+    var n = Math.max(0, Math.min(9999, tagNum | 0));
+    return String.fromCharCode(65 + Math.floor(n / 676) % 26) +
+           String.fromCharCode(65 + Math.floor(n / 26) % 26) +
+           String.fromCharCode(65 + n % 26);
+  }
+
+  function decodeLetterTag(str) {
+    if (!/^[A-Z]{3}$/.test(str)) return -1;
+    return (str.charCodeAt(0) - 65) * 676 + (str.charCodeAt(1) - 65) * 26 + (str.charCodeAt(2) - 65);
+  }
+
+  function encodeBase26Var(value) {
+    var n = Math.floor(value);
+    if (!(n >= 0)) return '';
+    if (n === 0) return 'A';
+    var out = '';
+    while (n > 0) {
+      out = String.fromCharCode(65 + (n % 26)) + out;
+      n = Math.floor(n / 26);
+    }
+    return out;
+  }
+
+  function decodeBase26Var(str, maxLen, maxVal) {
+    var lim = maxLen || LETTER_MAX_PAYLOAD;
+    if (!str || str.length > lim || !/^[A-Z]+$/.test(str)) return null;
+    var val = 0;
+    for (var i = 0; i < str.length; i++) {
+      val = val * 26 + (str.charCodeAt(i) - 65);
+      if (val > maxVal) return null;
+    }
+    return val;
+  }
+
+  // 返回 { code, kind }；kind: num-exact / letters-exact / letters-bitmap
+  function buildDisplayFixCode(missing, total, tag) {
+    if (!missing || !missing.length) return { code: '', kind: '' };
+    var ex = buildExactMissingInfo(missing, total);
+    if (ex) {
+      return { code: tag + '++' + ex.count + '-' + ex.rank, kind: 'num-exact' };
+    }
+    var m = missing.length;
+    if (m >= 1 && m <= AUDIO_EXACT_MAX) {
+      var rank = rankSubset(missing, total, LETTER_RANK_LIMIT);
+      if (rank != null) {
+        var payload = encodeBase26Var(rank);
+        if (payload && payload.length <= LETTER_MAX_PAYLOAD) {
+          return { code: encodeLetterTag(parseInt(tag, 10) || 0) + String.fromCharCode(64 + m) + payload, kind: 'letters-exact' };
+        }
+      }
+    }
+    var bm = buildBitmapFromMissingWithLimit(missing, total, LETTER_BLOCK_LIMIT);
+    if (bm > 0) {
+      var bmPayload = encodeBase26Var(bm);
+      if (bmPayload && bmPayload.length <= LETTER_MAX_PAYLOAD) {
+        return { code: encodeLetterTag(parseInt(tag, 10) || 0) + 'P' + bmPayload, kind: 'letters-bitmap' };
+      }
+    }
+    return { code: '', kind: '' };
   }
 
   function parityPageCountFor(dataPages) {
@@ -15032,9 +15155,11 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       var f = new Uint8Array(HEADER_LEN + chunk);
       f[0] = MAGIC_0;
       f[1] = MAGIC_1;
-      f[2] = VERSION_3;
+      f[2] = VERSION_4;
       f[3] = idBytes[0]; f[4] = idBytes[1]; f[5] = idBytes[2]; f[6] = idBytes[3];
-      f[7] = i & 0xFF; f[8] = (i >> 8) & 0xFF;
+      // v4 数据帧：低 12 位存序号（发送端上限 3000 帧），bits12–14 存每页网格数-1
+      var packSeq = i | (((grid - 1) & 0x7) << 12);
+      f[7] = packSeq & 0xFF; f[8] = (packSeq >> 8) & 0xFF;
       f[9] = total & 0xFF; f[10] = (total >> 8) & 0xFF;
       f[11] = crcNum & 0xFF; f[12] = (crcNum >>> 8) & 0xFF;
       f[13] = (crcNum >>> 16) & 0xFF; f[14] = (crcNum >>> 24) & 0xFF;
@@ -15062,7 +15187,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
         }
         var pi = g * grid + slot;
         var pf = new Uint8Array(HEADER_LEN + chunk);
-        pf[0] = MAGIC_0; pf[1] = MAGIC_1; pf[2] = VERSION_3;
+        pf[0] = MAGIC_0; pf[1] = MAGIC_1; pf[2] = VERSION_4;
         pf[3] = idBytes[0]; pf[4] = idBytes[1]; pf[5] = idBytes[2]; pf[6] = idBytes[3];
         var seqField = PARITY_FLAG | (((grid - 1) & 0x7) << 12) | (pi & 0x0FFF);
         pf[7] = seqField & 0xFF; pf[8] = (seqField >> 8) & 0xFF;
@@ -15357,23 +15482,62 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
 
   function parseFixCode(raw) {
     var text = String(raw || '');
-    text = text.replace(/[０-９]/g, function (ch) {
+    text = text.replace(/[０-９Ａ-Ｚａ-ｚ]/g, function (ch) {
       return String.fromCharCode(ch.charCodeAt(0) - 0xFEE0);
     });
     text = text.replace(/＋/g, '+').replace(/[－—–−]/g, '-').replace(/\s+/g, '');
+    text = text.toUpperCase();
+    if (!text) return { error: '先输入补码，再按回车' };
+    var base = play.baseMeta || play.meta;
+    if (!base || !base.frames || !base.total) {
+      return { error: '先点“生成二维码”再输补码' };
+    }
+    var curTag = String(base.numTag || '');
+
+    // 纯字母码：3 位会话字母 + 1 位模式字母（A–O=缺帧数1–15，P=块位图）+ 最多 10 位 26 进制数据
+    if (/^[A-Z]+$/.test(text)) {
+      if (text.length < 5) return { error: '字母码格式错：至少 3 位会话字母 + 1 位模式字母 + 数据，例如 ABCDE' };
+      var tagLetters = text.slice(0, 3);
+      var header = text.charAt(3);
+      var lpayload = text.slice(4);
+      var ltagNum = decodeLetterTag(tagLetters);
+      var ltag = ('0000' + ltagNum).slice(-4);
+      if (ltagNum < 0 || ltagNum > 9999 || ltag !== curTag) {
+        return { error: '会话不对：当前二维码会话字母是 ' + encodeLetterTag(parseInt(curTag, 10) || 0) + '（' + curTag + '），不是 ' + tagLetters };
+      }
+      if (!lpayload || lpayload.length > LETTER_MAX_PAYLOAD) {
+        return { error: '字母码数据部分应为 1–' + LETTER_MAX_PAYLOAD + ' 位字母' };
+      }
+      var hcode = header.charCodeAt(0) - 64; // A=1 .. O=15, P=16
+      if (hcode >= 1 && hcode <= AUDIO_EXACT_MAX) {
+        if (hcode > base.total) return { error: '精确码缺帧数超出总帧数' };
+        var lrank = decodeBase26Var(lpayload, LETTER_MAX_PAYLOAD, LETTER_RANK_LIMIT - 1);
+        if (lrank == null) return { error: '字母精确码数据超出范围' };
+        var lexact = unrankSubset(lrank, hcode, base.total, LETTER_RANK_LIMIT);
+        if (!lexact) return { error: '字母精确补码超出范围或格式错' };
+        return { seqs: lexact, mode: 'exact' };
+      }
+      if (header === 'P') {
+        var lbitmap = decodeBase26Var(lpayload, LETTER_MAX_PAYLOAD, LETTER_RANK_LIMIT - 1);
+        if (lbitmap == null || lbitmap <= 0) return { error: '字母块位图格式错' };
+        var lout = decodeBlockBitmapWithLimit(lbitmap, base.total, LETTER_BLOCK_LIMIT);
+        if (!lout) return { error: '字母块位图超出范围' };
+        return { seqs: lout, mode: 'blocks' };
+      }
+      return { error: '字母码第 4 位应为 A–O（缺帧数）或 P（块位图）' };
+    }
+    if (/[A-Z]/.test(text)) {
+      return { error: '字母码只能输入 A–Z；数字码只能输入数字和 + -，不要混输' };
+    }
+
     var plus = text.indexOf('+');
-    if (plus < 1) return { error: '格式错：只按数字和 + -，例如 7922+1-12' };
+    if (plus < 1) return { error: '数字码格式错：只按数字和 + -，例如 7922+1-12' };
     var tagPart = text.slice(0, plus);
     var body = text.slice(plus + 1);
     if (!/^\d{1,4}$/.test(tagPart) || !body) {
-      return { error: '格式错：只按数字和 + -，例如 7922+1-12' };
-    }
-    var base = play.baseMeta || play.meta;
-    if (!base || !base.frames || !base.total) {
-      return { error: '先点“生成二维码”再输补帧数字' };
+      return { error: '数字码格式错：只按数字和 + -，例如 7922+1-12' };
     }
     var tagTyped = ('0000' + tagPart).slice(-4);
-    var curTag = String(base.numTag || '');
     if (tagTyped !== curTag) {
       return { error: '会话不对：当前二维码开头是 ' + curTag + '，不是 ' + tagTyped };
     }
@@ -15390,18 +15554,16 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       return { seqs: exactSeqs, mode: 'exact' };
     }
 
-    // +0 开头 = 块位图模式：把全部帧按总帧数均分成最多 26 块，位图第 i 位为 1 表示补第 i 块。
-    // 位图最多 26 位，十进制最多 8 位；整串最多 4+1+1+8=14 个字符，不管缺多少帧都这么短。
+    // +0 开头 = 旧版 26 块数字位图（保留兼容）
     if (body.charAt(0) === '0') {
       if (!/^0\d+$/.test(body)) return { error: '格式错：+0 后面应全是数字' };
       var bitmap = parseInt(body.slice(1), 10);
       var outBlocks = decodeBlockBitmap(bitmap, base.total);
-      // 兼容手机端旧缓存页面（按 36 块生成位图）：超出 26 块时再按旧布局试一次
       if (!outBlocks && isFinite(bitmap) && bitmap > 0 && bitmap < Math.pow(2, 36)) {
         outBlocks = decodeBlockBitmapWithLimit(bitmap, base.total, 36);
       }
       if (!outBlocks) {
-        return { error: '补帧码超出范围：请刷新手机扫码页（旧缓存会生成多一位的码）' };
+        return { error: '补帧码超出范围：请刷新手机扫码页' };
       }
       return { seqs: outBlocks, mode: 'blocks' };
     }
@@ -15991,10 +16153,12 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
   $('fixBtn').addEventListener('click', toggleFixPlayback);
   $('fixCodeInput').addEventListener('input', function () {
     var v = this.value
-      .replace(/[０-９]/g, function (ch) { return String.fromCharCode(ch.charCodeAt(0) - 0xFEE0); })
+      .replace(/[０-９Ａ-Ｚａ-ｚ]/g, function (ch) { return String.fromCharCode(ch.charCodeAt(0) - 0xFEE0); })
       .replace(/＋/g, '+')
       .replace(/[－—–−]/g, '-')
-      .replace(/[^0-9+\-]/g, '');
+      .replace(/\s+/g, '')
+      .replace(/[^0-9A-Za-z+\-]/g, '')
+      .toUpperCase();
     if (v !== this.value) this.value = v;
   });
   function insertFixChar(input, ch, atStart, atEnd) {
@@ -16079,6 +16243,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
 
   window.addEventListener('resize', function () {
     if (play.running) rerenderCurrentPage();
+    drawFrameMap();
   });
 
   /* ============================================================
@@ -16516,6 +16681,14 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     el.textContent = '';
     if (!code) return;
     var frag = document.createDocumentFragment();
+    // 纯字母码在“3 位会话字母 + 1 位模式字母”之后换个行，方便对着屏幕分段输入
+    if (/^[A-Z]+$/.test(code) && code.length > 4) {
+      frag.appendChild(document.createTextNode(code.slice(0, 4)));
+      frag.appendChild(document.createElement('wbr'));
+      frag.appendChild(document.createTextNode(code.slice(4)));
+      el.appendChild(frag);
+      return;
+    }
     var buf = '';
     for (var i = 0; i < code.length; i++) {
       var ch = code.charAt(i);
@@ -16630,7 +16803,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
   function updateMissingUI(s) {
     var panel = $('missingPanel');
     if (!panel) return;
-    if (state.complete || !s || !s.total || !s.hintReady || (s.rounds || 0) < 1) {
+    if (state.complete || !s || !s.total || (state.videoMode && !s.videoEnded)) {
       panel.classList.remove('show');
       return;
     }
@@ -16645,24 +16818,120 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     panel.classList.add('show');
     var roundText;
     if (s.videoEnded) roundText = '视频已读完';
+    else if ((s.rounds || 0) < 1) roundText = '正在扫第一轮';
     else roundText = (s.rounds || 0) > 1 ? ('已播完 ' + s.rounds + ' 轮') : '已播完一轮';
     $('missingTitle').textContent = roundText + '，还差 ' + missing.length + ' 帧（已收 ' + s.got + ' / ' + s.total + ' 帧）';
     $('missingList').textContent = '缺帧：' + formatFrameRanges(missing, '、', '–');
     var tag = codeTagForSession(s.id);
     if (tag) {
-      // 和声音回传完全同源：缺得少显示精确码（tag++个数-排名，只补真缺的帧），
-      // 缺太多才退回 26 块位图码（tag+0位图）。
-      var packet = buildMissingAcousticPacket(missing, s.total);
-      var shownCode = codeForAcousticPacket(packet, tag);
-      setFixCodeBlock($('fixCodeOut'), shownCode);
-      $('recvFixHint').textContent = s.videoEnded
-        ? '可重新选一段视频，或直接输入上方补码。'
-        : ((packet && packet.format === 1)
-          ? '精确缺帧码（和声音回传同一串）；全屏时直接打，不用点输入框。'
-          : '块位图码（和声音回传同一串）；全屏时直接打，不用点输入框。');
+      // 少缺用纯数字精确码；数字装不下改用纯字母（26 进制，10 位上限），字母也装不下才用字母块位图。
+      var shown = buildDisplayFixCode(missing, s.total, tag);
+      setFixCodeBlock($('fixCodeOut'), shown.code);
+      var kind = shown.kind;
+      if (s.videoEnded) {
+        $('recvFixHint').textContent = '可重新选一段视频，或直接输入上方补码。';
+      } else if ((s.rounds || 0) < 1) {
+        if (kind === 'num-exact') $('recvFixHint').textContent = '数字精确码（随扫码实时更新）：只补当前还缺的帧，确认扫不动时可直接输入。';
+        else if (kind === 'letters-exact') $('recvFixHint').textContent = '字母精确码（只按字母 A–Z，随扫码实时更新）：只补当前还缺的帧。';
+        else $('recvFixHint').textContent = '字母块位图码（只按字母 A–Z，随扫码实时更新）：按整块补当前还缺的帧。';
+      } else {
+        if (kind === 'num-exact') $('recvFixHint').textContent = '数字精确缺帧码；电脑端直接输入即可，只补真正缺的帧。';
+        else if (kind === 'letters-exact') $('recvFixHint').textContent = '字母精确缺帧码（只按 A–Z）；电脑端直接输入，只补真正缺的帧。';
+        else $('recvFixHint').textContent = '字母块位图码（只按 A–Z）；电脑端直接输入，按整块补缺帧。';
+      }
     } else {
       setFixCodeBlock($('fixCodeOut'), '');
       $('recvFixHint').textContent = '旧版会话不支持数字补帧码，请重新生成二维码。';
+    }
+  }
+
+  function markPassedRange(s, pStart, pEnd) {
+    if (!s || pEnd < pStart) return;
+    var g = s.grid || 1;
+    var a = Math.max(0, pStart * g);
+    var b = Math.min(s.total - 1, (pEnd + 1) * g - 1);
+    for (var i = a; i <= b; i++) {
+      if (s.passed[i]) continue;
+      // 手机半路开始扫时，第一张之前的帧先保持灰色，等指针绕回开头重新扫到才参与判漏
+      if (s.wrapped || i >= s.firstDataSeq) s.passed[i] = 1;
+    }
+  }
+
+  function noteDataFramePos(s, seq, grid) {
+    if (!s || typeof seq !== 'number') return false;
+    if (grid) s.grid = grid;
+    if (!s.grid) s.grid = 1;
+    var g = s.grid;
+    var page = Math.floor(seq / g);
+    if (s.page < 0) {
+      s.page = page;
+      s.cursorSeq = seq;
+      s.firstDataSeq = seq;
+      return true;
+    }
+    if (page === s.page) {
+      if (seq > s.cursorSeq) { s.cursorSeq = seq; return true; }
+      return false;
+    }
+    var dataPages = Math.max(1, Math.ceil(s.total / g));
+    if (page > s.page) {
+      markPassedRange(s, s.page, Math.min(page - 1, dataPages - 1));
+    } else {
+      // 发送端一轮播完回到开头：旧轮当前页到末尾算已过，再进入新轮
+      markPassedRange(s, s.page, dataPages - 1);
+      s.wrapped = true;
+      markPassedRange(s, 0, page - 1);
+    }
+    s.page = page;
+    s.cursorSeq = seq;
+    return true;
+  }
+
+  function drawFrameMap() {
+    var c = $('frameMap');
+    if (!c) return;
+    var s = state.session;
+    var total = s && s.total ? s.total : 0;
+    if (!total) {
+      c.width = 1; c.height = 1;
+      c.style.height = '0px';
+      c.style.display = 'none';
+      return;
+    }
+    c.style.display = 'block';
+    var host = c.parentElement;
+    var width = Math.max(120, (host ? host.clientWidth - 12 : c.clientWidth) || 300);
+    var dpr = Math.min(2, window.devicePixelRatio || 1);
+    var gap = 1;
+    var cell = total > 1800 ? 3 : (total > 700 ? 4 : 5);
+    var pitch = cell + gap;
+    var cols = Math.max(1, Math.floor((width + gap) / pitch));
+    var rows = Math.ceil(total / cols);
+    var height = Math.max(cell, rows * pitch - gap);
+    c.width = Math.max(1, Math.round(width * dpr));
+    c.height = Math.max(1, Math.round(height * dpr));
+    c.style.width = '100%';
+    c.style.height = height + 'px';
+    var ctx = c.getContext('2d');
+    if (!ctx) return;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, width, height);
+    for (var i = 0; i < total; i++) {
+      var x = (i % cols) * pitch;
+      var y = Math.floor(i / cols) * pitch;
+      var color;
+      if (s.chunks[i]) color = '#2fd46f';
+      else if (s.videoEnded || s.passed[i]) color = '#ef4444';
+      else color = '#55657a';
+      ctx.fillStyle = color;
+      ctx.fillRect(x, y, cell, cell);
+    }
+    if (s.cursorSeq >= 0 && s.cursorSeq < total && !state.complete) {
+      var px = (s.cursorSeq % cols) * pitch;
+      var py = Math.floor(s.cursorSeq / cols) * pitch;
+      ctx.strokeStyle = '#ffd84d';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(px - 1, py - 1, cell + 2, cell + 2);
     }
   }
 
@@ -16685,9 +16954,10 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       else if (!s.hintReady) progState = ' · 已过一轮，继续收新码';
       else progState = ' · 已播完一轮，还差 ' + (total - got) + ' 帧';
     }
-    $('progressText').textContent = total ? ('已接收 ' + got + ' / ' + total + ' 帧' + (s && s.recovered ? '（校验补回 ' + s.recovered + '）' : '') + progState) : '等待扫码';
+    var cursorTxt = (s && total && s.cursorSeq >= 0) ? (' · 当前第 ' + (s.cursorSeq + 1) + ' / ' + total + ' 帧') : '';
+    $('progressText').textContent = total ? ('已接收 ' + got + ' / ' + total + ' 帧' + cursorTxt + (s && s.recovered ? '（校验补回 ' + s.recovered + '）' : '') + progState) : '等待扫码';
     $('progressPct').textContent = total ? pct + '%' : '0%';
-    $('progressBar').style.width = pct + '%';
+    drawFrameMap();
     updateMissingUI(s);
     notePhoneMissingState(s);
     kickPhoneSound();
@@ -16729,6 +16999,12 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       seenData: false,
       sawParity: false,
       dataHigh: -1,
+      grid: 0,
+      page: -1,
+      cursorSeq: -1,
+      firstDataSeq: -1,
+      wrapped: false,
+      passed: new Uint8Array(total),
       roundAt: 0,
       lastNewAt: nowMs,
       hintReady: false,
@@ -16767,7 +17043,8 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
 
   function parseBinaryFrame(bytes) {
     if (!bytes || bytes.length < HEADER_LEN) return null;
-    if (bytes[0] !== MAGIC_0 || bytes[1] !== MAGIC_1 || bytes[2] !== VERSION_3) return null;
+    var ver = bytes[2];
+    if (bytes[0] !== MAGIC_0 || bytes[1] !== MAGIC_1 || (ver !== VERSION_3 && ver !== VERSION_4)) return null;
     var idNum = (bytes[3] | (bytes[4] << 8) | (bytes[5] << 16) | (bytes[6] << 24)) >>> 0;
     var rawSeq = bytes[7] | (bytes[8] << 8);
     var total = bytes[9] | (bytes[10] << 8);
@@ -16801,11 +17078,17 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     }
     if (rawSeq & PARITY_FLAG) return null;
     var seq = rawSeq;
+    var dataGrid = 0;
+    if (ver === VERSION_4) {
+      dataGrid = ((rawSeq & 0x7000) >> 12) + 1;
+      seq = rawSeq & 0x0FFF;
+    }
     if (seq >= total) return null;
     return {
       id: 'B' + hex8(idNum),
       parity: false,
       seq: seq,
+      grid: dataGrid,
       total: total,
       crc: hex8(crcNum),
       type: typeChar,
@@ -16879,6 +17162,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       s = state.session;
     }
     if (p.parity) {
+      if (!s.grid && p.grid) s.grid = p.grid;
       if (!s.parity[p.pi]) s.parity[p.pi] = { grid: p.grid, pi: p.pi, bytes: p.bytes };
       tryRecover(s);
       if (s.got === s.total && !state.complete) {
@@ -16891,11 +17175,14 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       }
       return;
     }
+    var posChanged = noteDataFramePos(s, p.seq, p.grid);
     if (!s.chunks[p.seq]) {
       s.chunks[p.seq] = p.bytes;
       s.got++;
       s.lastNewAt = Date.now();
       if ((s.rounds || 0) > 0 && !s.hintReady) scheduleMissingHintCheck(s);
+      updateProgress();
+    } else if (posChanged) {
       updateProgress();
     }
     tryRecover(s);
@@ -16988,9 +17275,9 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
         setRecvStatus('已还原图片，可长按保存或点“保存图片”。', 'ok');
       }
       $('resultBox').classList.add('show');
-      $('progressText').textContent = '接收完成 · ' + s.got + ' / ' + s.total + ' 帧';
+      $('progressText').textContent = '接收完成 · ' + s.got + ' / ' + s.total + ' 帧 · 全部已扫';
       $('progressPct').textContent = '100%';
-      $('progressBar').style.width = '100%';
+      drawFrameMap();
       updateMissingUI(null);
       queuePhoneDone();
       stopCamera(false);
@@ -17821,7 +18108,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     clearResultView();
     $('progressText').textContent = '等待扫码';
     $('progressPct').textContent = '0%';
-    $('progressBar').style.width = '0%';
+    drawFrameMap();
     $('missingPanel').classList.remove('show');
     $('fixCodeOut').textContent = '';
     setRecvStatus('');
