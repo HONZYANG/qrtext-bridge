@@ -1,5 +1,5 @@
 /* 二维码文本桥离线包：只缓存程序静态文件，不读取、不保存任何扫码内容。 */
-const CACHE_NAME = 'qrbridge-be689ada6f768e6c-sw2';
+const CACHE_NAME = 'qrbridge-20cc871ec81fd554-sw2';
 const STATIC_FILES = [
   './index.html',
   './manifest.webmanifest',

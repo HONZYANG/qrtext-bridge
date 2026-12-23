@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' blob: data:; media-src blob: data:; connect-src 'none'; font-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; worker-src 'self'; manifest-src 'self'">
-<title>二维码文本桥 · 离线扫码端 · v2.0-beta4</title>
+<title>二维码文本桥 · 离线扫码端 · v2.0-beta5</title>
 
 <meta name="theme-color" content="#0b1220">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -519,6 +519,36 @@
     text-overflow: ellipsis;
     font-size: 13px;
   }
+  .play-stage:fullscreen .play-phase,
+  .play-stage:fullscreen .fix-row,
+  .play-stage:fullscreen .fs-exit {
+    transition: opacity .18s ease, transform .18s ease, visibility 0s linear 0s;
+  }
+  /* 放大后自动隐藏上下黑边，把整块屏幕让给二维码；点一下屏幕黑边再出来 */
+  .play-stage:fullscreen.chrome-hidden .qr-wrap {
+    position: fixed;
+    inset: 0;
+    order: 0;
+    width: 100vw;
+    height: 100vh;
+    height: 100dvh;
+    min-height: 0;
+    padding: 0;
+    box-sizing: border-box;
+    overflow: hidden;
+    background: transparent;
+    z-index: 1;
+  }
+  .play-stage:fullscreen.chrome-hidden .play-phase,
+  .play-stage:fullscreen.chrome-hidden .fix-row,
+  .play-stage:fullscreen.chrome-hidden .fs-exit {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition: opacity .18s ease, transform .18s ease, visibility 0s linear .18s;
+  }
+  .play-stage:fullscreen.chrome-hidden .play-phase { transform: translateY(-100%); }
+  .play-stage:fullscreen.chrome-hidden .fix-row { transform: translateY(100%); }
   .play-stage:fullscreen #qrCanvas { border-radius: 0; box-shadow: none; max-width: none; max-height: none; flex: 0 0 auto; will-change: transform; }
   .play-stage:fullscreen .fs-exit {
     display: block;
@@ -556,6 +586,7 @@
       box-sizing: border-box;
       overflow: hidden;
     }
+    .play-stage:fullscreen.chrome-hidden .qr-wrap { padding: 6px; }
     .play-stage:fullscreen .fix-row {
       order: 2;
       width: 100%;
@@ -622,6 +653,35 @@
       font-weight: 600;
       box-shadow: 0 4px 16px rgba(0, 0, 0, .28);
     }
+  }
+
+  .fm-region { background: #45d6c2; }
+  .region-panel { display:none; margin-top:12px; padding:11px 12px; border:1px solid var(--line); border-radius:14px; background:rgba(122,167,255,.045); }
+  .region-panel.show { display:block; }
+  .region-head { display:flex; flex-wrap:wrap; gap:8px 10px; align-items:center; justify-content:space-between; }
+  .region-title { color:#e3edff; font-size:13.5px; font-weight:700; }
+  .region-summary { margin-left:6px; color:var(--muted); font-size:12px; font-weight:400; font-variant-numeric:tabular-nums; }
+  .region-btns { display:flex; gap:7px; flex-wrap:wrap; }
+  .region-panel .frame-map-wrap { margin-top:8px; }
+  .region-modal { position:fixed; inset:0; z-index:300; display:flex; background:#060c16; padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px); }
+  .region-editor { width:100%; height:100%; min-height:0; display:flex; flex-direction:column; background:#081120; }
+  .region-editor-top { flex:0 0 auto; display:flex; flex-wrap:wrap; gap:8px 10px; align-items:center; justify-content:space-between; padding:10px 12px; border-bottom:1px solid var(--line); }
+  .region-editor-title { color:#eef4ff; font-size:14px; font-weight:700; }
+  .region-editor-info { margin-left:8px; color:var(--muted); font-size:12px; font-weight:400; font-variant-numeric:tabular-nums; }
+  .region-tools { display:flex; flex-wrap:wrap; gap:7px; }
+  .region-editor-viewport { position:relative; flex:1 1 auto; min-height:0; overflow:hidden; background:#081120; touch-action:none; user-select:none; -webkit-user-select:none; }
+  #regionEditorCanvas { position:absolute; inset:0; width:100%; height:100%; display:block; touch-action:none; user-select:none; -webkit-user-select:none; }
+  .region-editor-bottom { flex:0 0 auto; display:flex; flex-wrap:wrap; gap:8px 10px; align-items:center; justify-content:space-between; padding:8px 12px calc(8px + env(safe-area-inset-bottom,0px)); border-top:1px solid var(--line); background:#07111f; }
+  .region-editor-hint { flex:1 1 240px; min-width:0; color:var(--muted); font-size:12px; line-height:1.45; }
+  .region-editor-actions { display:flex; flex-wrap:wrap; gap:7px; }
+  html.region-editor-open, body.region-editor-open { overflow:hidden; }
+  @media (max-width: 600px) {
+    .region-editor-top { padding:8px 10px; }
+    .region-editor-title { font-size:13px; }
+    .region-tools .btn { padding:7px 10px; font-size:12.5px; }
+    .region-editor-hint { flex-basis:100%; }
+    .region-editor-actions { width:100%; }
+    .region-editor-actions .btn { flex:1 1 auto; padding:9px 8px; font-size:13px; }
   }
 
   /* 接收端 */
@@ -971,7 +1031,7 @@
 <div class="app">
   <header class="top">
     <div class="brand">
-      <h1>二维码文本桥 <span class="ver-badge">v2.0-beta4</span></h1>
+      <h1>二维码文本桥 <span class="ver-badge">v2.0-beta5</span></h1>
       <span class="pwa-badge" id="pwaBadge">正在准备离线包…</span>
       <p>把文字、图片或文件放到一端，用摄像头取走。支持一页多码（最多 8 码/页）动态轮播，局域网离线可用、不装软件。</p>
     </div>
@@ -1109,11 +1169,29 @@
         <span class="status" id="fixStatus"></span>
         <button class="fs-exit" id="fsExitBtn" type="button" title="退出全屏 (Esc)">退出全屏</button>
       </div>
-      <div class="fix-hint">“听音：开”时电脑麦克风会听手机发出的回传音，自动补播缺帧；手输补码时数字码只打数字和 + -，字母码只打 A–Z（大小写均可，O 和 0、I 和 1 可通用），不要混输。全屏二维码区可用双指缩放、单指拖动查看局部；电脑全屏时输入框在底部并自动聚焦，手机全屏不会自动弹键盘，点输入框再输入。</div>
+      <div class="fix-hint">“听音：开”时电脑麦克风会听手机发出的回传音，自动补播缺帧；手输补码时数字码只打数字和 + -，字母码只打 A–Z（大小写均可，O 和 0、I 和 1 可通用），不要混输。全屏二维码区可用双指缩放、单指拖动查看局部；放大后上下栏会自动隐藏，点一下屏幕可叫回，过几秒再自动收起。电脑全屏时输入框在底部并自动聚焦，手机全屏不会自动弹键盘，点输入框再输入。</div>
       <div class="qr-wrap">
         <canvas id="qrCanvas" aria-label="动态二维码"></canvas>
       </div>
     </section>
+    <div class="region-panel" id="regionPanel" hidden>
+      <div class="region-head">
+        <div class="region-title">帧盘面选区 <span class="region-summary" id="regionSummary">未圈选 · 播放全部</span></div>
+        <div class="region-btns">
+          <button class="btn small" id="regionEditBtn" type="button">放大圈选</button>
+          <button class="btn small ghost" id="regionClearBtn" type="button">清除选区</button>
+        </div>
+      </div>
+      <div class="frame-map-wrap">
+        <canvas class="frame-map" id="senderFrameMap" aria-label="发送端帧盘面图：青=选区，灰=未选，黄框=当前页"></canvas>
+      </div>
+      <div class="frame-map-legend">
+        <span><i class="fm-swatch fm-region"></i>选区</span>
+        <span><i class="fm-swatch fm-gray"></i>未选 / 未圈</span>
+        <span><i class="fm-swatch fm-pointer"></i>当前页</span>
+        <span>可与补码、听音补帧并用；补帧优先，退出补帧后回到选区</span>
+      </div>
+    </div>
     <p class="hint" style="margin:14px 0 0;">二维码会循环播放，顶部会标明当前是“数据页”还是“校验页”；校验页只在漏页时用于自动补回，全部扫齐会直接完成，不用等校验页。手机端读到“已收齐”为止。截图/小字优先选“截图无损 PNG”；一页 6/8 码时手机横屏扫整页更快。</p>
   </section>
 
@@ -1229,6 +1307,30 @@
   </section>
 
   <div class="footer-note">数据只在设备本地处理 · 页面本身不包含上传接口 · 建议在专用设备上使用</div>
+</div>
+<div class="region-modal" id="regionModal" hidden>
+  <div class="region-editor" role="dialog" aria-modal="true" aria-label="放大圈选帧盘面">
+    <div class="region-editor-top">
+      <div class="region-editor-title">放大圈选 <span class="region-editor-info" id="regionEditInfo">尚未画框</span></div>
+      <div class="region-tools">
+        <button class="btn small on" id="regionModeAdjust" type="button">调整 / 移动</button>
+        <button class="btn small ghost" id="regionModeDraw" type="button">＋ 画新框</button>
+        <button class="btn small ghost" id="regionZoomFit" type="button">全图</button>
+      </div>
+    </div>
+    <div class="region-editor-viewport" id="regionEditorViewport">
+      <canvas id="regionEditorCanvas" aria-label="放大帧盘面：矩形内完整包住的帧才选中"></canvas>
+    </div>
+    <div class="region-editor-bottom">
+      <span class="region-editor-hint" id="regionEditorHint">拖框内移动，拖四角/四边缩放；拖空白处移动画面；双指缩放，滚轮缩放。</span>
+      <div class="region-editor-actions">
+        <button class="btn small ghost" id="regionDeleteBtn" type="button" disabled>删除选中框</button>
+        <button class="btn small ghost" id="regionClearAllBtn" type="button">清除全部</button>
+        <button class="btn small ghost" id="regionCancelBtn" type="button">取消</button>
+        <button class="btn small primary" id="regionApplyBtn" type="button" disabled>应用选区</button>
+      </div>
+    </div>
+  </div>
 </div>
 <div class="toast" id="toast"></div>
 
@@ -14708,6 +14810,9 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     fixBitmap: null,
     fixKey: null,
     fixSeqs: [],
+    regionMode: false,
+    regionSeqs: [],
+    currentPage: 0,
     intervalMs: 0,
     running: false
   };
@@ -15405,9 +15510,98 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     return (bits[idx >> 3] & (1 << (idx & 7))) !== 0;
   }
 
-  var playView = { scale: 1, panX: 0, panY: 0 };
+  var playView = { scale: 1, panX: 0, panY: 0, chromeHidden: false, frozenW: 0, frozenH: 0, offsetX: 0, offsetY: 0 };
+  var playChromeTimer = 0;
+  var PLAY_CHROME_AUTO_HIDE_MS = 3200;
+
+  function playChromeAllowed() {
+    return document.fullscreenElement === $('playStage');
+  }
+  function playChromeInputBusy() {
+    var ae = document.activeElement;
+    if (!ae) return false;
+    var tag = String(ae.tagName || '').toUpperCase();
+    if (!(tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT')) return false;
+    var row = $('fixRow');
+    return !!(row && row.contains(ae));
+  }
+  function clearPlayChromeTimer() {
+    if (playChromeTimer) { clearTimeout(playChromeTimer); playChromeTimer = 0; }
+  }
+  function wrapRectCenter() {
+    var wrap = $('qrCanvas').parentElement;
+    var r = wrap ? wrap.getBoundingClientRect() : null;
+    return { x: r ? r.left + r.width / 2 : 0, y: r ? r.top + r.height / 2 : 0 };
+  }
+  function playViewAnchorCenter() {
+    var c = wrapRectCenter();
+    return { x: c.x + (playView.offsetX || 0), y: c.y + (playView.offsetY || 0) };
+  }
+  function schedulePlayChromeHide(delay) {
+    clearPlayChromeTimer();
+    if (!playChromeAllowed() || playView.scale <= 1.01 || playView.chromeHidden) return;
+    var wait = delay == null ? PLAY_CHROME_AUTO_HIDE_MS : delay;
+    playChromeTimer = setTimeout(function () {
+      playChromeTimer = 0;
+      if (!playChromeAllowed() || playView.scale <= 1.01) return;
+      if (playChromeInputBusy()) { schedulePlayChromeHide(1200); return; }
+      hidePlayChrome();
+    }, wait);
+  }
+  function showPlayChrome(resetTimer) {
+    clearPlayChromeTimer();
+    var stage = $('playStage');
+    if (!stage) return;
+    if (playView.chromeHidden) {
+      var before = playViewAnchorCenter();
+      playView.chromeHidden = false;
+      playView.frozenW = 0;
+      playView.frozenH = 0;
+      playView.offsetX = 0;
+      playView.offsetY = 0;
+      stage.classList.remove('chrome-hidden');
+      var after = wrapRectCenter();
+      playView.panX += before.x - after.x;
+      playView.panY += before.y - after.y;
+      var lay = canvasLayoutForStage();
+      clampPlayView(lay.baseW, lay.baseH);
+      applyPlayViewTransform();
+      if (play.running) schedulePlayRedraw();
+    }
+    if (resetTimer) schedulePlayChromeHide(PLAY_CHROME_AUTO_HIDE_MS);
+  }
+  function hidePlayChrome() {
+    clearPlayChromeTimer();
+    if (!playChromeAllowed() || playView.scale <= 1.01) { showPlayChrome(false); return; }
+    if (playView.chromeHidden) return;
+    if (playChromeInputBusy()) { schedulePlayChromeHide(1200); return; }
+    var stage = $('playStage');
+    if (!stage) return;
+    var before = wrapRectCenter();
+    var avail = stageAvailableCssSize();
+    playView.frozenW = avail.w;
+    playView.frozenH = avail.h;
+    playView.chromeHidden = true;
+    playView.offsetX = 0;
+    playView.offsetY = 0;
+    stage.classList.add('chrome-hidden');
+    var after = wrapRectCenter();
+    playView.offsetX = before.x - after.x;
+    playView.offsetY = before.y - after.y;
+    applyPlayViewTransform();
+    if (play.running) schedulePlayRedraw();
+  }
+  function finishPlayChromeGesture() {
+    if (!playChromeAllowed()) return;
+    if (playView.scale <= 1.01) { showPlayChrome(false); return; }
+    if (playView.chromeHidden) return;
+    schedulePlayChromeHide(520);
+  }
 
   function stageAvailableCssSize() {
+    if (playView.chromeHidden && playView.frozenW > 0 && playView.frozenH > 0) {
+      return { w: playView.frozenW, h: playView.frozenH };
+    }
     var wrap = $('qrCanvas').parentElement;
     var rect = wrap ? wrap.getBoundingClientRect() : null;
     var cs = wrap ? window.getComputedStyle(wrap) : null;
@@ -15436,9 +15630,17 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
   }
 
   function resetPlayView() {
+    clearPlayChromeTimer();
     playView.scale = 1;
     playView.panX = 0;
     playView.panY = 0;
+    playView.chromeHidden = false;
+    playView.frozenW = 0;
+    playView.frozenH = 0;
+    playView.offsetX = 0;
+    playView.offsetY = 0;
+    var stage = $('playStage');
+    if (stage) stage.classList.remove('chrome-hidden');
     var canvas = $('qrCanvas');
     if (canvas) canvas.style.transform = '';
   }
@@ -15450,7 +15652,9 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       canvas.style.transform = '';
       return;
     }
-    canvas.style.transform = 'translate3d(' + playView.panX.toFixed(1) + 'px,' + playView.panY.toFixed(1) + 'px,0)';
+    var tx = playView.panX + (playView.offsetX || 0);
+    var ty = playView.panY + (playView.offsetY || 0);
+    canvas.style.transform = 'translate3d(' + tx.toFixed(1) + 'px,' + ty.toFixed(1) + 'px,0)';
   }
 
   function setPlayView(scale, panX, panY) {
@@ -15584,6 +15788,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
 
   function renderPage(index) {
     if (!play.meta) return;
+    play.currentPage = index;
     try {
       drawPage(index);
     } catch (e) {
@@ -15598,6 +15803,16 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       for (var q = 0; q < curFrames.length; q++) nums.push(curFrames[q] + 1);
       $('playStatus').textContent = '补帧播放 · 第 ' + (index + 1) + ' / ' + play.pageCount + ' 页（只播帧 ' + nums.join('、') + '）';
       setPlayPhase('补帧页 ' + (index + 1) + ' / ' + play.pageCount, false);
+      drawSenderFrameMap();
+      return true;
+    }
+    if (play.regionMode) {
+      var rFrames = play.pages[index] || [];
+      var rNums = [];
+      for (var rq = 0; rq < rFrames.length; rq++) rNums.push(rFrames[rq] + 1);
+      $('playStatus').textContent = '选区播放 · 第 ' + (index + 1) + ' / ' + play.pageCount + ' 页（帧 ' + rNums.join('、') + '）· 已选 ' + play.regionSeqs.length + ' / ' + meta.total + ' 帧';
+      setPlayPhase('选区页 ' + (index + 1) + ' / ' + play.pageCount + ' · 帧 ' + rNums.join('、'), false);
+      drawSenderFrameMap();
       return true;
     }
     var grid = meta.mode.cols * meta.mode.rows;
@@ -15619,6 +15834,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       setPlayPhase('数据页 ' + (index + 1) + ' / ' + dataPages + ' · ' + frameTxt, false);
     }
     $('playStatus').textContent = status;
+    drawSenderFrameMap();
     return true;
   }
 
@@ -15635,7 +15851,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     play.timer = setTimeout(tick, wait);
   }
 
-  function startPlayback(meta, customPages, fixLabels) {
+  function startPlayback(meta, customPages, fixLabels, options) {
     var prevBase = play.baseMeta || meta;
     var keepFull = document.fullscreenElement === $('playStage');
     stopPlayback(keepFull);
@@ -15643,8 +15859,10 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     play.total = meta.total;
     var grid = meta.grid || (meta.mode.cols * meta.mode.rows);
     var pages = [];
-    var isFix = !!(customPages && customPages.length);
-    if (isFix) {
+    var regionSeqs = options && options.regionSeqs ? options.regionSeqs.slice() : null;
+    var isFix = !!(customPages && customPages.length && fixLabels && fixLabels.length);
+    var regionMode = !isFix && !!(regionSeqs && regionSeqs.length);
+    if (isFix || regionMode) {
       pages = customPages;
     } else {
       var dataPages = meta.dataPageCount || Math.ceil(meta.total / grid);
@@ -15671,9 +15889,12 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     play.pageCount = pages.length;
     play.qrCache = new Map();
     play.pageIndex = 0;
+    play.currentPage = 0;
     play.meta = meta;
     play.baseMeta = isFix ? prevBase : meta;
     play.isFix = isFix;
+    play.regionMode = regionMode;
+    play.regionSeqs = regionMode ? regionSeqs : [];
     play.fixBitmap = null;
     play.fixKey = null;
     play.fixSeqs = isFix && fixLabels ? fixLabels.slice() : [];
@@ -15683,6 +15904,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     play.running = true;
     updateFixUi();
     $('playStage').classList.add('active');
+    updateRegionUi();
     tick();
   }
 
@@ -15839,8 +16061,13 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
   function exitFixPlayback() {
     var base = play.baseMeta || play.meta;
     if (!base) { showFixStatus('先点“生成二维码”', 'error'); return; }
-    startPlayback(base);
-    showFixStatus('已退出补帧，恢复整轮轮播', 'ok');
+    if (sendRegion.seqs.length) {
+      startRegionPlayback(sendRegion.seqs);
+      showFixStatus('已退出补帧，恢复选区播放（已选 ' + sendRegion.seqs.length + ' 帧 / ' + regionPageCount(base, sendRegion.seqs) + ' 页）', 'ok');
+    } else {
+      startPlayback(base);
+      showFixStatus('已退出补帧，恢复全量轮播', 'ok');
+    }
     requestPlayFullscreen();
   }
 
@@ -16175,10 +16402,12 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     if (isDone) {
       if (play.running) stopPlayback(false);
       play.isFix = false;
+      play.regionMode = false;
       play.fixSeqs = [];
       play.fixBitmap = null;
       play.fixKey = null;
       updateFixUi();
+      updateRegionUi();
       $('playStatus').textContent = '手机已收齐，已停止轮播';
       showFixStatus('听到收齐音 → 手机已收齐 ✓', 'ok');
       showSendOk('听音回传：手机已收齐，轮播已停止');
@@ -16374,7 +16603,9 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
           pageTxtText + ' · 一轮约 ' + loopSecText + ' 秒';
       }
       $('fixCodeInput').value = '';
+      resetSenderRegion();
       startPlayback(meta);
+      updateRegionUi();
       if (soundLink.listening) showFixStatus('听音补帧已开启：等手机回传…', 'ok');
       else if (soundLink.starting) showFixStatus('正在请求麦克风，允许后自动听音补帧…', '');
       else if (soundLink.lastError) showFixStatus(soundLink.lastError, 'error');
@@ -16508,6 +16739,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
   });
 
   window.addEventListener('resize', function () {
+    if (playView.chromeHidden) showPlayChrome(false);
     if (play.running) rerenderCurrentPage();
     drawFrameMap();
   });
@@ -16522,11 +16754,18 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       return document.fullscreenElement === $('playStage');
     }
 
+    function blurFixInputForView() {
+      var ae = document.activeElement;
+      if (ae && ae.id === 'fixCodeInput') {
+        try { ae.blur(); } catch (e) {}
+      }
+    }
+
     function pinchInfo(t0, t1) {
-      var r = wrap.getBoundingClientRect();
+      var a = playViewAnchorCenter();
       return {
-        cx: r.left + r.width / 2,
-        cy: r.top + r.height / 2,
+        cx: a.x,
+        cy: a.y,
         dist: Math.max(1, Math.hypot(t0.clientX - t1.clientX, t0.clientY - t1.clientY)),
         mx: (t0.clientX + t1.clientX) / 2,
         my: (t0.clientY + t1.clientY) / 2
@@ -16534,6 +16773,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     }
 
     function beginPinch(touches) {
+      clearPlayChromeTimer();
       var info = pinchInfo(touches[0], touches[1]);
       gesture = {
         type: 'pinch', dist: info.dist, mx: info.mx, my: info.my,
@@ -16542,17 +16782,22 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       };
     }
 
-    function beginPan(t) {
-      gesture = { type: 'pan', x: t.clientX, y: t.clientY, panX: playView.panX, panY: playView.panY };
+    function beginPan(t, suppressTap) {
+      gesture = {
+        type: 'pan', x: t.clientX, y: t.clientY, panX: playView.panX, panY: playView.panY,
+        canTap: !suppressTap, moved: false, at: Date.now()
+      };
     }
 
     wrap.addEventListener('touchstart', function (e) {
       if (!fullActive()) return;
+      clearPlayChromeTimer();
+      blurFixInputForView();
       if (e.touches.length >= 2) {
         beginPinch(e.touches);
         e.preventDefault();
       } else if (e.touches.length === 1 && playView.scale > 1.001) {
-        beginPan(e.touches[0]);
+        beginPan(e.touches[0], false);
       }
     }, { passive: false });
 
@@ -16568,9 +16813,10 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
         setPlayView(ns, panX, panY);
         e.preventDefault();
       } else if (e.touches.length === 1 && playView.scale > 1.001) {
-        if (!gesture || gesture.type !== 'pan') beginPan(e.touches[0]);
+        if (!gesture || gesture.type !== 'pan') beginPan(e.touches[0], true);
         var dx = e.touches[0].clientX - gesture.x;
         var dy = e.touches[0].clientY - gesture.y;
+        if (Math.hypot(dx, dy) > 8) gesture.moved = true;
         setPlayView(playView.scale, gesture.panX + dx, gesture.panY + dy);
         e.preventDefault();
       }
@@ -16579,17 +16825,31 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     wrap.addEventListener('touchend', function (e) {
       if (!fullActive()) { gesture = null; return; }
       if (e.touches.length >= 2) beginPinch(e.touches);
-      else if (e.touches.length === 1 && playView.scale > 1.001) beginPan(e.touches[0]);
-      else gesture = null;
+      else if (e.touches.length === 1 && playView.scale > 1.001) beginPan(e.touches[0], true);
+      else {
+        var ended = gesture;
+        gesture = null;
+        if (ended && ended.type === 'pan' && ended.canTap && !ended.moved &&
+            (Date.now() - ended.at) < 500 && playView.scale > 1.001) {
+          showPlayChrome(true);
+          return;
+        }
+        finishPlayChromeGesture();
+      }
     }, { passive: false });
 
-    wrap.addEventListener('touchcancel', function () { gesture = null; }, { passive: false });
+    wrap.addEventListener('touchcancel', function () {
+      gesture = null;
+      finishPlayChromeGesture();
+    }, { passive: false });
 
     wrap.addEventListener('wheel', function (e) {
       if (!fullActive()) return;
       e.preventDefault();
-      var r = wrap.getBoundingClientRect();
-      var cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+      clearPlayChromeTimer();
+      blurFixInputForView();
+      var a = playViewAnchorCenter();
+      var cx = a.x, cy = a.y;
       var factor = Math.exp(-e.deltaY * 0.0015);
       var oldScale = playView.scale;
       var ns = Math.max(1, Math.min(3, oldScale * factor));
@@ -16598,7 +16858,15 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       var panX = mx - (mx - playView.panX) * ratio;
       var panY = my - (my - playView.panY) * ratio;
       setPlayView(ns, panX, panY);
+      if (playView.scale <= 1.01) showPlayChrome(false);
+      else if (!playView.chromeHidden) schedulePlayChromeHide(620);
     }, { passive: false });
+
+    // 电脑用鼠标点一下二维码区，也能把隐藏的上下栏叫回来
+    wrap.addEventListener('click', function () {
+      if (!fullActive()) return;
+      if (playView.scale > 1.001) showPlayChrome(true);
+    });
 
     // iOS Safari 的页面级捏合手势在全屏二维码区里也拦掉
     ['gesturestart', 'gesturechange', 'gestureend'].forEach(function (name) {
@@ -16607,6 +16875,711 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       }, { passive: false });
     });
   })();
+
+  (function initPlayChromeUi() {
+    var row = $('fixRow');
+    if (!row) return;
+    ['pointerdown', 'touchstart'].forEach(function (ev) {
+      row.addEventListener(ev, function () {
+        if (playChromeAllowed()) clearPlayChromeTimer();
+      }, { passive: true });
+    });
+    ['pointerup', 'touchend', 'touchcancel'].forEach(function (ev) {
+      row.addEventListener(ev, function () {
+        if (playChromeAllowed() && playView.scale > 1.01 && !playView.chromeHidden) {
+          schedulePlayChromeHide(2600);
+        }
+      }, { passive: true });
+    });
+    row.addEventListener('focusin', function () {
+      if (playChromeAllowed()) clearPlayChromeTimer();
+    });
+    row.addEventListener('focusout', function () {
+      if (playChromeAllowed() && playView.scale > 1.01 && !playView.chromeHidden) {
+        schedulePlayChromeHide(2200);
+      }
+    });
+    var phase = $('playPhase');
+    if (phase) {
+      phase.addEventListener('click', function () {
+        if (!playChromeAllowed() || playView.scale <= 1.001) return;
+        if (playView.chromeHidden) showPlayChrome(true);
+        else schedulePlayChromeHide(2400);
+      });
+    }
+  })();
+
+  /* ============================================================
+     发送端帧盘面选区（v2.0-beta5）
+     ============================================================ */
+  var sendRegion = { rects: [], cols: 0, seqs: [], seqSet: null };
+  var regionEditor = {
+    open: false, total: 0, cols: 0, rows: 0, cell: 44,
+    viewW: 0, viewH: 0, dpr: 1, zoom: 1, panX: 0, panY: 0,
+    rects: [], selected: -1, mode: 'adjust', gesture: null, draft: null
+  };
+
+  function regionClamp(v, lo, hi) {
+    return Math.max(lo, Math.min(hi, v));
+  }
+  function regionCopyRect(r) {
+    return { x0: r.x0, y0: r.y0, x1: r.x1, y1: r.y1 };
+  }
+  function cloneRegionRects(list) {
+    var out = [];
+    for (var i = 0; i < (list || []).length; i++) out.push(regionCopyRect(list[i]));
+    return out;
+  }
+  function chooseEditorCols(total, vw) {
+    var TARGET = 44;
+    var maxCols = Math.max(1, Math.floor((Math.max(240, vw) - 16) / TARGET));
+    return Math.min(total, Math.max(1, Math.min(24, maxCols)));
+  }
+  function regionPageCount(meta, seqs) {
+    if (!meta || !meta.total || !seqs || !seqs.length) return 0;
+    var grid = meta.grid || (meta.mode.cols * meta.mode.rows);
+    return Math.max(1, Math.ceil(seqs.length / grid));
+  }
+  function selectionSeqsFromRects(rects, cols, total) {
+    if (!rects || !rects.length || !cols || !total) return [];
+    var out = [];
+    for (var i = 0; i < total; i++) {
+      var col = i % cols;
+      var row = Math.floor(i / cols);
+      for (var j = 0; j < rects.length; j++) {
+        var r = rects[j];
+        // 严格完整包含：整格四条边都在矩形内才算，被边切到的格子不算。
+        if (r.x0 <= col + 1e-9 && r.x1 >= col + 1 - 1e-9 &&
+            r.y0 <= row + 1e-9 && r.y1 >= row + 1 - 1e-9) {
+          out.push(i);
+          break;
+        }
+      }
+    }
+    return out;
+  }
+  function regionHandles(r) {
+    var mx = (r.x0 + r.x1) / 2;
+    var my = (r.y0 + r.y1) / 2;
+    return [
+      { key: 'nw', x: r.x0, y: r.y0 }, { key: 'n', x: mx, y: r.y0 }, { key: 'ne', x: r.x1, y: r.y0 },
+      { key: 'e', x: r.x1, y: my }, { key: 'se', x: r.x1, y: r.y1 }, { key: 's', x: mx, y: r.y1 },
+      { key: 'sw', x: r.x0, y: r.y1 }, { key: 'w', x: r.x0, y: my }
+    ];
+  }
+
+  function updateRegionUi() {
+    var panel = $('regionPanel');
+    if (!panel) return;
+    var meta = play.baseMeta || play.meta;
+    if (!meta || !meta.total || !meta.frames || !meta.frames.length) {
+      panel.hidden = true;
+      panel.classList.remove('show');
+      return;
+    }
+    panel.hidden = false;
+    panel.classList.add('show');
+    var total = meta.total;
+    var active = sendRegion.seqs.length > 0;
+    var txt;
+    if (active) {
+      txt = '选区播放 · 已选 ' + sendRegion.seqs.length + ' / ' + total + ' 帧 · ' + regionPageCount(meta, sendRegion.seqs) + ' 页';
+    } else {
+      txt = '未圈选 · 当前播放全部 ' + total + ' 帧';
+    }
+    if (play.isFix) txt += ' · 补帧优先中';
+    $('regionSummary').textContent = txt;
+    $('regionClearBtn').disabled = !active;
+    drawSenderFrameMap();
+  }
+
+  function drawSenderFrameMap() {
+    var c = $('senderFrameMap');
+    if (!c) return;
+    var meta = play.baseMeta || play.meta;
+    var total = meta && meta.total ? meta.total : 0;
+    if (!total) {
+      c.width = 1; c.height = 1; c.style.height = '0px';
+      return;
+    }
+    var host = c.parentElement;
+    var width = Math.max(120, (host ? host.clientWidth - 12 : 0) || c.clientWidth || 300);
+    var dpr = Math.min(2, window.devicePixelRatio || 1);
+    var gap = 1;
+    var cell = total > 1800 ? 3 : (total > 700 ? 4 : 5);
+    var pitch = cell + gap;
+    var cols = Math.max(1, Math.floor((width + gap) / pitch));
+    var rows = Math.ceil(total / cols);
+    var height = Math.max(cell, rows * pitch - gap);
+    c.width = Math.max(1, Math.round(width * dpr));
+    c.height = Math.max(1, Math.round(height * dpr));
+    c.style.width = '100%';
+    c.style.height = height + 'px';
+    var ctx = c.getContext('2d');
+    if (!ctx) return;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, width, height);
+    var active = sendRegion.seqs.length > 0;
+    var set = sendRegion.seqSet;
+    for (var i = 0; i < total; i++) {
+      var x = (i % cols) * pitch;
+      var y = Math.floor(i / cols) * pitch;
+      var color;
+      if (active) color = (set && set[i]) ? '#45d6c2' : '#33445c';
+      else color = '#55657a';
+      ctx.fillStyle = color;
+      ctx.fillRect(x, y, cell, cell);
+    }
+    if (play.running && play.currentPage >= 0 && play.pages[play.currentPage]) {
+      var pfs = play.pages[play.currentPage];
+      ctx.strokeStyle = '#ffd84d';
+      ctx.lineWidth = 2;
+      for (var k = 0; k < pfs.length; k++) {
+        var fi = pfs[k];
+        if (fi < 0 || fi >= total) continue;
+        var px = (fi % cols) * pitch;
+        var py = Math.floor(fi / cols) * pitch;
+        ctx.strokeRect(px - 1, py - 1, cell + 2, cell + 2);
+      }
+    }
+  }
+
+  function startRegionPlayback(seqs) {
+    var base = play.baseMeta || play.meta;
+    if (!base || !base.frames || !seqs || !seqs.length) return false;
+    var grid = base.grid || (base.mode.cols * base.mode.rows);
+    var pages = [];
+    for (var k = 0; k < seqs.length; k += grid) pages.push(seqs.slice(k, k + grid));
+    startPlayback(base, pages, null, { regionSeqs: seqs });
+    return true;
+  }
+
+  function clearSenderSelection() {
+    sendRegion.rects = [];
+    sendRegion.seqs = [];
+    sendRegion.seqSet = null;
+    updateRegionUi();
+    var base = play.baseMeta || play.meta;
+    if (!base) return;
+    if (play.isFix && play.running) {
+      showFixStatus('已清除选区，退出补帧后恢复全量轮播', 'ok');
+      return;
+    }
+    if (play.running) {
+      startPlayback(base);
+      showFixStatus('已清除选区，恢复全量轮播', 'ok');
+    }
+  }
+
+  function resetSenderRegion() {
+    closeRegionEditor();
+    sendRegion.rects = [];
+    sendRegion.cols = 0;
+    sendRegion.seqs = [];
+    sendRegion.seqSet = null;
+  }
+
+  function regionEditorCanvasSize() {
+    var vp = $('regionEditorViewport');
+    var r = vp ? vp.getBoundingClientRect() : null;
+    return { w: Math.max(100, Math.round(r ? r.width : 300)), h: Math.max(100, Math.round(r ? r.height : 400)) };
+  }
+  function resizeRegionEditorCanvas() {
+    var vp = $('regionEditorViewport');
+    var c = $('regionEditorCanvas');
+    if (!vp || !c) return;
+    var sz = regionEditorCanvasSize();
+    var dpr = Math.min(2, window.devicePixelRatio || 1);
+    regionEditor.viewW = sz.w;
+    regionEditor.viewH = sz.h;
+    regionEditor.dpr = dpr;
+    c.width = Math.max(1, Math.round(sz.w * dpr));
+    c.height = Math.max(1, Math.round(sz.h * dpr));
+    c.style.width = '100%';
+    c.style.height = '100%';
+  }
+  function clampEditorPan() {
+    var ed = regionEditor;
+    var cw = ed.cols * ed.cell * ed.zoom;
+    var ch = ed.rows * ed.cell * ed.zoom;
+    var vw = ed.viewW, vh = ed.viewH;
+    if (cw <= vw - 8) ed.panX = (vw - cw) / 2;
+    else ed.panX = Math.min(18, Math.max(vw - cw - 18, ed.panX));
+    if (ch <= vh - 8) ed.panY = (vh - ch) / 2;
+    else ed.panY = Math.min(18, Math.max(vh - ch - 18, ed.panY));
+  }
+  function regionEditorPointFromEvent(e) {
+    var c = $('regionEditorCanvas');
+    var r = c.getBoundingClientRect();
+    var sx = e.clientX - r.left;
+    var sy = e.clientY - r.top;
+    return {
+      sx: sx, sy: sy,
+      x: (sx - regionEditor.panX) / regionEditor.zoom,
+      y: (sy - regionEditor.panY) / regionEditor.zoom
+    };
+  }
+  function editorHandleAt(pt, touchLike) {
+    var ed = regionEditor;
+    if (ed.selected < 0 || ed.selected >= ed.rects.length) return null;
+    var hs = regionHandles(ed.rects[ed.selected]);
+    var tol = touchLike ? 15 : 11;
+    var best = null;
+    var bestD = 1e9;
+    for (var i = 0; i < hs.length; i++) {
+      var hx = hs[i].x * ed.cell * ed.zoom + ed.panX;
+      var hy = hs[i].y * ed.cell * ed.zoom + ed.panY;
+      var d = Math.hypot(pt.sx - hx, pt.sy - hy);
+      if (d <= tol && d < bestD) { best = hs[i]; bestD = d; }
+    }
+    return best;
+  }
+  function editorRectAt(pt) {
+    var ed = regionEditor;
+    var x = pt.x / ed.cell;
+    var y = pt.y / ed.cell;
+    for (var i = ed.rects.length - 1; i >= 0; i--) {
+      var r = ed.rects[i];
+      if (x >= r.x0 && x <= r.x1 && y >= r.y0 && y <= r.y1) return i;
+    }
+    return -1;
+  }
+
+  function drawRegionEditor() {
+    var ed = regionEditor;
+    if (!ed.open) return;
+    var c = $('regionEditorCanvas');
+    if (!c) return;
+    var ctx = c.getContext('2d');
+    if (!ctx) return;
+    var dpr = ed.dpr || 1;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, ed.viewW, ed.viewH);
+    ctx.fillStyle = '#081120';
+    ctx.fillRect(0, 0, ed.viewW, ed.viewH);
+    ctx.save();
+    ctx.translate(ed.panX, ed.panY);
+    ctx.scale(ed.zoom, ed.zoom);
+    var cell = ed.cell;
+    var cols = ed.cols;
+    var total = ed.total;
+    var seqs = selectionSeqsFromRects(ed.rects, cols, total);
+    var selSet = new Uint8Array(total);
+    for (var si = 0; si < seqs.length; si++) selSet[seqs[si]] = 1;
+    var drawEvery = total <= 180 ? 1 : (total <= 650 ? 10 : 25);
+    var showNums = cell * ed.zoom >= 24;
+    var fs = Math.max(8, Math.min(15, cell / 4.3));
+    for (var i = 0; i < total; i++) {
+      var col = i % cols;
+      var row = Math.floor(i / cols);
+      var x = col * cell;
+      var y = row * cell;
+      var on = selSet[i];
+      ctx.fillStyle = on ? '#1c6b5d' : '#22344e';
+      ctx.fillRect(x + 0.5, y + 0.5, cell - 1, cell - 1);
+      if (showNums && (i === 0 || i === total - 1 || i % drawEvery === 0)) {
+        ctx.font = '600 ' + fs.toFixed(1) + 'px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = on ? '#e1fff9' : '#9db2cf';
+        ctx.fillText(String(i + 1), x + cell / 2, y + cell / 2);
+      }
+    }
+    for (var j = 0; j < ed.rects.length; j++) {
+      var r = ed.rects[j];
+      var rx = r.x0 * cell;
+      var ry = r.y0 * cell;
+      var rw = (r.x1 - r.x0) * cell;
+      var rh = (r.y1 - r.y0) * cell;
+      var activeRect = (j === ed.selected);
+      ctx.fillStyle = activeRect ? 'rgba(255,216,77,.10)' : 'rgba(69,214,194,.08)';
+      ctx.fillRect(rx, ry, rw, rh);
+      ctx.strokeStyle = activeRect ? '#ffd84d' : '#45d6c2';
+      ctx.lineWidth = (activeRect ? 2.4 : 1.8) / ed.zoom;
+      if (ctx.setLineDash) ctx.setLineDash([]);
+      ctx.strokeRect(rx, ry, rw, rh);
+    }
+    if (ed.draft) {
+      var d = ed.draft;
+      var dx = d.x0 * cell, dy = d.y0 * cell;
+      var dw = (d.x1 - d.x0) * cell, dh = (d.y1 - d.y0) * cell;
+      ctx.fillStyle = 'rgba(255,216,77,.14)';
+      ctx.fillRect(dx, dy, dw, dh);
+      ctx.strokeStyle = '#ffd84d';
+      ctx.lineWidth = 2.2 / ed.zoom;
+      if (ctx.setLineDash) ctx.setLineDash([6 / ed.zoom, 4 / ed.zoom]);
+      ctx.strokeRect(dx, dy, dw, dh);
+      if (ctx.setLineDash) ctx.setLineDash([]);
+    }
+    if (ed.selected >= 0 && ed.selected < ed.rects.length) {
+      var hs = regionHandles(ed.rects[ed.selected]);
+      var hsz = 10 / ed.zoom;
+      for (var hi = 0; hi < hs.length; hi++) {
+        var hx = hs[hi].x * cell - hsz / 2;
+        var hy = hs[hi].y * cell - hsz / 2;
+        ctx.fillStyle = '#ffffff';
+        ctx.strokeStyle = '#07111f';
+        ctx.lineWidth = 1.5 / ed.zoom;
+        ctx.fillRect(hx, hy, hsz, hsz);
+        ctx.strokeRect(hx, hy, hsz, hsz);
+      }
+    }
+    ctx.restore();
+  }
+
+  function setRegionEditorMode(mode, doDraw) {
+    var ed = regionEditor;
+    ed.mode = mode === 'draw' ? 'draw' : 'adjust';
+    var a = $('regionModeAdjust');
+    var d = $('regionModeDraw');
+    if (a) a.className = 'btn small ' + (ed.mode === 'adjust' ? 'on' : 'ghost');
+    if (d) d.className = 'btn small ' + (ed.mode === 'draw' ? 'on' : 'ghost');
+    var hint = $('regionEditorHint');
+    if (hint) {
+      hint.textContent = ed.mode === 'draw'
+        ? '在盘面上拖出矩形，自动吸附格子边线；松手后自动回到调整模式。'
+        : '拖框内移动，拖四角/四边缩放；拖空白处移动画面；双指/滚轮缩放。';
+    }
+    if (doDraw) drawRegionEditor();
+  }
+
+  function updateRegionEditorUi() {
+    var ed = regionEditor;
+    if (!ed.open) return;
+    var seqs = selectionSeqsFromRects(ed.rects, ed.cols, ed.total);
+    var info;
+    if (!ed.rects.length) info = '尚未画框 · 共 ' + ed.total + ' 帧';
+    else info = ed.rects.length + ' 个矩形 · 已完整包住 ' + seqs.length + ' 帧 / ' + ed.total + ' 帧';
+    var infoEl = $('regionEditInfo');
+    if (infoEl) infoEl.textContent = info;
+    var applyBtn = $('regionApplyBtn');
+    if (applyBtn) applyBtn.disabled = seqs.length === 0;
+    var delBtn = $('regionDeleteBtn');
+    if (delBtn) delBtn.disabled = !(ed.selected >= 0 && ed.selected < ed.rects.length);
+  }
+
+  function openRegionEditor() {
+    var meta = play.baseMeta || play.meta;
+    if (!meta || !meta.total || !meta.frames || !meta.frames.length) {
+      showFixStatus('先点“生成二维码”，再圈选。', 'error');
+      return;
+    }
+    if (regionEditor.open) return;
+    var ed = regionEditor;
+    ed.open = true;
+    ed.total = meta.total;
+    ed.rects = cloneRegionRects(sendRegion.rects);
+    ed.selected = -1;
+    ed.draft = null;
+    ed.gesture = null;
+    var vw = Math.max(240, window.innerWidth || 360);
+    if (!sendRegion.cols) sendRegion.cols = chooseEditorCols(meta.total, vw);
+    ed.cols = sendRegion.cols;
+    ed.rows = Math.ceil(meta.total / ed.cols);
+    ed.cell = Math.min(88, Math.max(18, Math.floor((vw - 16) / ed.cols)));
+    $('regionModal').hidden = false;
+    document.documentElement.classList.add('region-editor-open');
+    document.body.classList.add('region-editor-open');
+    resizeRegionEditorCanvas();
+    ed.zoom = 1;
+    var cw = ed.cols * ed.cell, ch = ed.rows * ed.cell;
+    ed.panX = cw <= ed.viewW ? (ed.viewW - cw) / 2 : 8;
+    ed.panY = ch <= ed.viewH ? (ed.viewH - ch) / 2 : 8;
+    clampEditorPan();
+    setRegionEditorMode('adjust', false);
+    updateRegionEditorUi();
+    drawRegionEditor();
+  }
+
+  function closeRegionEditor() {
+    var ed = regionEditor;
+    if (!ed.open) return;
+    ed.open = false;
+    ed.gesture = null;
+    ed.draft = null;
+    $('regionModal').hidden = true;
+    document.documentElement.classList.remove('region-editor-open');
+    document.body.classList.remove('region-editor-open');
+  }
+
+  function fitRegionEditor() {
+    var ed = regionEditor;
+    if (!ed.open) return;
+    ed.viewW = regionEditor.viewW;
+    var cw = ed.cols * ed.cell, ch = ed.rows * ed.cell;
+    ed.zoom = regionClamp(Math.min((ed.viewW - 20) / cw, (ed.viewH - 20) / ch), 0.08, 1.6);
+    ed.panX = (ed.viewW - cw * ed.zoom) / 2;
+    ed.panY = (ed.viewH - ch * ed.zoom) / 2;
+    clampEditorPan();
+    drawRegionEditor();
+  }
+
+  function deleteSelectedEditorRect() {
+    var ed = regionEditor;
+    if (ed.selected < 0 || ed.selected >= ed.rects.length) return;
+    ed.rects.splice(ed.selected, 1);
+    ed.selected = -1;
+    ed.draft = null;
+    updateRegionEditorUi();
+    drawRegionEditor();
+  }
+
+  function clearAllEditorRects() {
+    var ed = regionEditor;
+    ed.rects = [];
+    ed.selected = -1;
+    ed.draft = null;
+    updateRegionEditorUi();
+    drawRegionEditor();
+  }
+
+  function applyRegionFromEditor() {
+    var ed = regionEditor;
+    var base = play.baseMeta || play.meta;
+    if (!base || !base.total) return;
+    var seqs = selectionSeqsFromRects(ed.rects, ed.cols, ed.total);
+    if (!seqs.length) {
+      var infoEl = $('regionEditInfo');
+      if (infoEl) infoEl.textContent = '未圈到任何帧格，继续拖框或点“取消”';
+      return;
+    }
+    sendRegion.rects = cloneRegionRects(ed.rects);
+    sendRegion.cols = ed.cols;
+    sendRegion.seqs = seqs;
+    sendRegion.seqSet = new Uint8Array(base.total);
+    for (var i = 0; i < seqs.length; i++) sendRegion.seqSet[seqs[i]] = 1;
+    closeRegionEditor();
+    updateRegionUi();
+    if (play.isFix && play.running) {
+      showFixStatus('选区已保存（已选 ' + seqs.length + ' 帧），退出补帧后按选区播放', 'ok');
+    } else {
+      startRegionPlayback(seqs);
+      showFixStatus('选区播放：已选 ' + seqs.length + ' 帧 / ' + regionPageCount(base, seqs) + ' 页', 'ok');
+      requestPlayFullscreen();
+    }
+  }
+
+  (function initRegionEditorEvents() {
+    var c = $('regionEditorCanvas');
+    if (!c) return;
+    var pointers = [];
+
+    function pointerIndex(id) {
+      for (var i = 0; i < pointers.length; i++) if (pointers[i].id === id) return i;
+      return -1;
+    }
+    function upsertPointer(id, pt) {
+      var i = pointerIndex(id);
+      if (i < 0) pointers.push({ id: id, sx: pt.sx, sy: pt.sy });
+      else { pointers[i].sx = pt.sx; pointers[i].sy = pt.sy; }
+    }
+    function removePointer(id) {
+      var i = pointerIndex(id);
+      if (i >= 0) pointers.splice(i, 1);
+    }
+    function cancelGestureForPinch() {
+      var ed = regionEditor;
+      var g = ed.gesture;
+      if (!g) return;
+      if (g.type === 'draw') {
+        ed.draft = null;
+        setRegionEditorMode('adjust', false);
+      } else if ((g.type === 'move' || g.type === 'resize') && ed.selected >= 0 && g.orig) {
+        ed.rects[ed.selected] = regionCopyRect(g.orig);
+        updateRegionEditorUi();
+      }
+      ed.gesture = null;
+    }
+
+    c.addEventListener('pointerdown', function (e) {
+      if (!regionEditor.open) return;
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      e.preventDefault();
+      try { c.setPointerCapture(e.pointerId); } catch (err) {}
+      var pt = regionEditorPointFromEvent(e);
+      upsertPointer(e.pointerId, pt);
+      var ed = regionEditor;
+      if (pointers.length === 1) {
+        if (ed.mode === 'draw') {
+          var col = regionClamp(Math.floor(pt.x / ed.cell), 0, ed.cols - 1);
+          var row = regionClamp(Math.floor(pt.y / ed.cell), 0, ed.rows - 1);
+          ed.draft = { x0: col, y0: row, x1: col + 1, y1: row + 1, startCol: col, startRow: row };
+          ed.gesture = { type: 'draw', pointerId: e.pointerId };
+        } else {
+          var h = editorHandleAt(pt, e.pointerType === 'touch');
+          if (h) {
+            var r = ed.rects[ed.selected];
+            ed.gesture = { type: 'resize', pointerId: e.pointerId, handle: h.key, orig: regionCopyRect(r) };
+          } else {
+            var ri = editorRectAt(pt);
+            if (ri >= 0) {
+              ed.selected = ri;
+              ed.gesture = { type: 'move', pointerId: e.pointerId, startPx: pt.x, startPy: pt.y, orig: regionCopyRect(ed.rects[ri]) };
+            } else {
+              ed.selected = -1;
+              ed.gesture = { type: 'pan', pointerId: e.pointerId, startSx: pt.sx, startSy: pt.sy, panX: ed.panX, panY: ed.panY };
+            }
+          }
+        }
+        updateRegionEditorUi();
+        drawRegionEditor();
+      } else if (pointers.length === 2) {
+        cancelGestureForPinch();
+        var a = pointers[0], b = pointers[1];
+        var dist = Math.max(1, Math.hypot(a.sx - b.sx, a.sy - b.sy));
+        var mx = (a.sx + b.sx) / 2, my = (a.sy + b.sy) / 2;
+        ed.gesture = { type: 'pinch', dist: dist, mx: mx, my: my, zoom: ed.zoom, panX: ed.panX, panY: ed.panY };
+      }
+    });
+
+    c.addEventListener('pointermove', function (e) {
+      if (!regionEditor.open) return;
+      if (pointerIndex(e.pointerId) < 0) return;
+      var pt = regionEditorPointFromEvent(e);
+      upsertPointer(e.pointerId, pt);
+      var ed = regionEditor;
+      var g = ed.gesture;
+      if (!g) return;
+      e.preventDefault();
+      if (g.type === 'pinch') {
+        if (pointers.length < 2) return;
+        var a = pointers[0], b = pointers[1];
+        var dist = Math.max(1, Math.hypot(a.sx - b.sx, a.sy - b.sy));
+        var midX = (a.sx + b.sx) / 2, midY = (a.sy + b.sy) / 2;
+        var nz = regionClamp(g.zoom * dist / g.dist, 0.08, 3.5);
+        var ratio = nz / g.zoom;
+        var panX = midX - (g.mx - g.panX) * ratio;
+        var panY = midY - (g.my - g.panY) * ratio;
+        ed.zoom = nz;
+        ed.panX = panX;
+        ed.panY = panY;
+        clampEditorPan();
+        drawRegionEditor();
+        return;
+      }
+      if (g.pointerId !== e.pointerId) return;
+      if (g.type === 'pan') {
+        ed.panX = g.panX + (pt.sx - g.startSx);
+        ed.panY = g.panY + (pt.sy - g.startSy);
+        clampEditorPan();
+        drawRegionEditor();
+      } else if (g.type === 'draw') {
+        var d = ed.draft;
+        if (!d) return;
+        var col = regionClamp(Math.floor(pt.x / ed.cell), 0, ed.cols - 1);
+        var row = regionClamp(Math.floor(pt.y / ed.cell), 0, ed.rows - 1);
+        d.x0 = Math.min(d.startCol, col);
+        d.x1 = Math.max(d.startCol, col) + 1;
+        d.y0 = Math.min(d.startRow, row);
+        d.y1 = Math.max(d.startRow, row) + 1;
+        drawRegionEditor();
+      } else if (g.type === 'move') {
+        var r = ed.rects[ed.selected];
+        if (!r) return;
+        var w = g.orig.x1 - g.orig.x0, hh = g.orig.y1 - g.orig.y0;
+        var nx = regionClamp(Math.round(g.orig.x0 + (pt.x - g.startPx) / ed.cell), 0, ed.cols - w);
+        var ny = regionClamp(Math.round(g.orig.y0 + (pt.y - g.startPy) / ed.cell), 0, ed.rows - hh);
+        r.x0 = nx; r.x1 = nx + w; r.y0 = ny; r.y1 = ny + hh;
+        drawRegionEditor();
+      } else if (g.type === 'resize') {
+        var r2 = ed.rects[ed.selected];
+        if (!r2) return;
+        var gx = regionClamp(Math.round(pt.x / ed.cell), 0, ed.cols);
+        var gy = regionClamp(Math.round(pt.y / ed.cell), 0, ed.rows);
+        if (g.handle.indexOf('w') >= 0) r2.x0 = regionClamp(gx, 0, r2.x1 - 1);
+        if (g.handle.indexOf('e') >= 0) r2.x1 = regionClamp(gx, r2.x0 + 1, ed.cols);
+        if (g.handle.indexOf('n') >= 0) r2.y0 = regionClamp(gy, 0, r2.y1 - 1);
+        if (g.handle.indexOf('s') >= 0) r2.y1 = regionClamp(gy, r2.y0 + 1, ed.rows);
+        updateRegionEditorUi();
+        drawRegionEditor();
+      }
+    });
+
+    function finishPointer(e, cancelled) {
+      if (!regionEditor.open) return;
+      var idx = pointerIndex(e.pointerId);
+      if (idx < 0) return;
+      var ed = regionEditor;
+      var g = ed.gesture;
+      if (g && g.type === 'pinch') {
+        removePointer(e.pointerId);
+        if (pointers.length < 2) ed.gesture = null;
+        try { c.releasePointerCapture(e.pointerId); } catch (err) {}
+        return;
+      }
+      if (g && g.pointerId === e.pointerId) {
+        if (!cancelled && g.type === 'draw') {
+          var d = ed.draft;
+          if (d) {
+            ed.rects.push({ x0: d.x0, y0: d.y0, x1: d.x1, y1: d.y1 });
+            ed.selected = ed.rects.length - 1;
+          }
+          ed.draft = null;
+          setRegionEditorMode('adjust', false);
+          updateRegionEditorUi();
+          drawRegionEditor();
+        } else if (cancelled && g.type === 'draw') {
+          ed.draft = null;
+          setRegionEditorMode('adjust', false);
+          drawRegionEditor();
+        } else if (g.type === 'move' || g.type === 'resize') {
+          if (cancelled && ed.selected >= 0 && g.orig) {
+            ed.rects[ed.selected] = regionCopyRect(g.orig);
+          }
+          updateRegionEditorUi();
+          drawRegionEditor();
+        }
+        ed.gesture = null;
+      }
+      removePointer(e.pointerId);
+      try { c.releasePointerCapture(e.pointerId); } catch (err) {}
+    }
+    c.addEventListener('pointerup', function (e) { finishPointer(e, false); });
+    c.addEventListener('pointercancel', function (e) { finishPointer(e, true); });
+    c.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+
+    c.addEventListener('wheel', function (e) {
+      if (!regionEditor.open) return;
+      e.preventDefault();
+      var ed = regionEditor;
+      var pt = regionEditorPointFromEvent(e);
+      var factor = Math.exp(-e.deltaY * 0.0015);
+      var nz = regionClamp(ed.zoom * factor, 0.08, 3.5);
+      var ratio = nz / ed.zoom;
+      ed.panX = pt.sx - (pt.sx - ed.panX) * ratio;
+      ed.panY = pt.sy - (pt.sy - ed.panY) * ratio;
+      ed.zoom = nz;
+      clampEditorPan();
+      drawRegionEditor();
+    }, { passive: false });
+  })();
+
+  $('regionEditBtn').addEventListener('click', openRegionEditor);
+  $('regionClearBtn').addEventListener('click', clearSenderSelection);
+  $('regionModeAdjust').addEventListener('click', function () { setRegionEditorMode('adjust', true); });
+  $('regionModeDraw').addEventListener('click', function () { setRegionEditorMode('draw', true); });
+  $('regionZoomFit').addEventListener('click', fitRegionEditor);
+  $('regionDeleteBtn').addEventListener('click', deleteSelectedEditorRect);
+  $('regionClearAllBtn').addEventListener('click', clearAllEditorRects);
+  $('regionCancelBtn').addEventListener('click', function () { closeRegionEditor(); updateRegionUi(); });
+  $('regionApplyBtn').addEventListener('click', applyRegionFromEditor);
+  window.addEventListener('resize', function () {
+    if (!regionEditor.open) return;
+    resizeRegionEditorCanvas();
+    clampEditorPan();
+    drawRegionEditor();
+  });
+  if (window.ResizeObserver) {
+    var regionEditorRo = new ResizeObserver(function () {
+      if (!regionEditor.open) return;
+      resizeRegionEditorCanvas();
+      clampEditorPan();
+      drawRegionEditor();
+    });
+    var regionEditorVp = $('regionEditorViewport');
+    if (regionEditorVp) regionEditorRo.observe(regionEditorVp);
+  }
+
 
   /* ============================================================
      接收端
