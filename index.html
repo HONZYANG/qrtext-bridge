@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' blob: data:; media-src blob: data:; connect-src 'none'; font-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; worker-src 'self'; manifest-src 'self'">
-<title>二维码文本桥 · 离线扫码端 · v2.0-beta</title>
+<title>二维码文本桥 · 离线扫码端 · v2.0-beta2</title>
 
 <meta name="theme-color" content="#0b1220">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -505,6 +505,85 @@
     color: #c7d6ea;
     font-size: 13px;
   }
+  .mobile-only { display: none; }
+  /* 手机/窄屏全屏发送：QR 区自动占满剩余高度，补码栏自动换行，退出按钮始终可见 */
+  @media (max-width: 900px) {
+    .play-stage:fullscreen { height: 100vh; height: 100dvh; }
+    .play-stage:fullscreen .qr-wrap {
+      order: 1;
+      flex: 1 1 auto;
+      height: auto;
+      min-height: 0;
+      padding: 6px;
+      box-sizing: border-box;
+    }
+    .play-stage:fullscreen .fix-row {
+      order: 2;
+      width: 100%;
+      height: auto;
+      flex: 0 0 auto;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 10px calc(8px + env(safe-area-inset-bottom, 0px));
+      box-sizing: border-box;
+      overflow: visible;
+    }
+    .play-stage:fullscreen .fix-label { order: 1; flex: 0 0 auto; font-size: 13px; }
+    .play-stage:fullscreen .fix-input {
+      order: 2;
+      flex: 1 1 140px;
+      min-width: 0;
+      width: auto;
+      height: 42px;
+      box-sizing: border-box;
+      font-size: 16px;
+      padding: 6px 10px;
+      letter-spacing: .03em;
+    }
+    .play-stage:fullscreen #fixBtn { order: 3; flex: 0 0 auto; min-height: 42px; padding: 8px 12px; font-size: 14px; white-space: nowrap; }
+    .play-stage:fullscreen #soundBtn { order: 4; flex: 0 0 auto; min-height: 42px; padding: 8px 12px; font-size: 14px; white-space: nowrap; }
+    .play-stage:fullscreen .mic-select {
+      order: 5;
+      flex: 1 1 120px;
+      min-width: 100px;
+      max-width: none;
+      height: 42px;
+      box-sizing: border-box;
+      font-size: 13px;
+      padding: 4px 8px;
+    }
+    .play-stage:fullscreen .mic-level { display: none; }
+    .play-stage:fullscreen .fix-row .status {
+      order: 6;
+      flex: 1 1 100%;
+      margin-left: 0;
+      white-space: normal;
+      overflow: visible;
+      text-overflow: clip;
+      font-size: 12.5px;
+      line-height: 1.35;
+    }
+    .play-stage:fullscreen .fix-row .status:empty { display: none; }
+    .play-stage:fullscreen .fs-exit {
+      display: block;
+      position: fixed;
+      top: calc(10px + env(safe-area-inset-top, 0px));
+      right: calc(10px + env(safe-area-inset-right, 0px));
+      z-index: 60;
+      opacity: .96;
+      min-height: 42px;
+      padding: 9px 14px;
+      box-sizing: border-box;
+      border: 1px solid rgba(255, 255, 255, .55);
+      border-radius: 10px;
+      background: rgba(7, 17, 31, .92);
+      color: #fff;
+      font-size: 14px;
+      font-weight: 600;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, .28);
+    }
+  }
 
   /* 接收端 */
   .receiver-grid {
@@ -743,9 +822,14 @@
     .app { padding: 16px 12px 36px; }
     .receiver-grid { grid-template-columns: 1fr; }
     .select-wrap { margin-left: 0; width: 100%; }
+    #panelSend .select-wrap select { flex: 1 1 auto; min-width: 0; width: auto; }
     textarea { min-height: 200px; font-size: 16px; }
     .panel { padding: 14px; border-radius: 15px; }
     .play-stage { padding: 9px; }
+    .mobile-only { display: block; }
+    .desktop-only { display: none !important; }
+    #panelSend .dropzone { padding: 20px 12px; }
+    #panelSend .actions .btn.primary { width: 100%; min-height: 48px; font-size: 16px; }
   }
   /* 手机横屏：左边取景、右边横排大号数字补帧码，一眼同时看全 */
   @media (orientation: landscape) and (max-height: 600px) {
@@ -831,7 +915,7 @@
 <div class="app">
   <header class="top">
     <div class="brand">
-      <h1>二维码文本桥 <span class="ver-badge">v2.0-beta</span></h1>
+      <h1>二维码文本桥 <span class="ver-badge">v2.0-beta2</span></h1>
       <span class="pwa-badge" id="pwaBadge">正在准备离线包…</span>
       <p>把文字、图片或文件放到一端，用摄像头取走。支持一页多码（最多 8 码/页）动态轮播，局域网离线可用、不装软件。</p>
     </div>
@@ -850,7 +934,8 @@
   <!-- ===== 视图：发送端 ===== -->
   <section class="panel" id="panelSend" aria-label="发送端">
     <h2>粘贴文字、图片，或选择任意文件</h2>
-    <p class="hint">文字直接粘贴；图片可 Ctrl+V 粘贴、拖进来或点选；文件支持文档、压缩包、PDF 等任意类型。所有图片在发送前都会自动去除 EXIF、GPS 位置、设备型号、拍摄时间、缩略图等元数据；文件越大帧数越多、耗时越长。</p>
+    <p class="hint desktop-only">文字直接粘贴；图片可 Ctrl+V 粘贴、拖进来或点选；文件支持文档、压缩包、PDF 等任意类型。所有图片在发送前都会自动去除 EXIF、GPS 位置、设备型号、拍摄时间、缩略图等元数据；文件越大帧数越多、耗时越长。</p>
+    <p class="hint mobile-only">文字长按输入框粘贴；图片或文件点对应类型选择。图片发送前会自动去除 EXIF、GPS 位置、设备型号等元数据；内容越长帧数越多、耗时越久。</p>
     <div class="content-switch" role="tablist" aria-label="内容类型">
       <button class="c-tab active" id="ctText" type="button">文字</button>
       <button class="c-tab" id="ctImage" type="button">图片</button>
@@ -866,8 +951,10 @@
       <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="选择图片">
         <input type="file" id="imageFile" accept="image/*" hidden>
         <div class="dz-icon">▧</div>
-        <div class="dz-title">点击选择图片，或把图片拖到这里</div>
-        <div class="dz-sub">也可以复制图片后，直接在页面按 Ctrl+V 粘贴 · 自动去除 EXIF/GPS 等元数据</div>
+        <div class="dz-title desktop-only">点击选择图片，或把图片拖到这里</div>
+        <div class="dz-title mobile-only">点这里选择图片</div>
+        <div class="dz-sub desktop-only">也可以复制图片后，直接在页面按 Ctrl+V 粘贴 · 自动去除 EXIF/GPS 等元数据</div>
+        <div class="dz-sub mobile-only">自动去除 EXIF/GPS 等元数据</div>
       </div>
       <div class="image-preview-wrap" id="imagePreviewWrap" hidden>
         <img id="imagePreview" alt="待发送图片预览">
@@ -895,8 +982,10 @@
       <div class="dropzone" id="fileDropzone" tabindex="0" role="button" aria-label="选择文件">
         <input type="file" id="fileInput" hidden>
         <div class="dz-icon">▤</div>
-        <div class="dz-title">点击选择任意文件，或把文件拖到这里</div>
-        <div class="dz-sub">支持文档、PDF、压缩包、安装包等；图片会自动去除 EXIF 等元数据，其余文件按原样还原（gzip 仅用于传输压缩）</div>
+        <div class="dz-title desktop-only">点击选择任意文件，或把文件拖到这里</div>
+        <div class="dz-title mobile-only">点这里选择文件</div>
+        <div class="dz-sub desktop-only">支持文档、PDF、压缩包、安装包等；图片会自动去除 EXIF 等元数据，其余文件按原样还原（gzip 仅用于传输压缩）</div>
+        <div class="dz-sub mobile-only">支持文档、PDF、压缩包等；图片自动去 EXIF，其余文件原样还原</div>
       </div>
       <div class="file-preview-wrap" id="filePreviewWrap" hidden>
         <div class="file-preview-name" id="filePreviewName"></div>
@@ -939,7 +1028,8 @@
         </select>
       </label>
     </div>
-    <p class="hint" style="margin:0 0 10px;">2K 宽屏优先选 <strong>8 码/页（4×2）</strong>，二维码会几乎铺满整屏，白边只剩规范要求的静区；摄像头好可从“稳妥 260ms”逐档试到“极限 140ms”，漏页多就退回上一档。摄像头差时把“每屏码数”降到 <strong>4 码/页或更少</strong>，再把“单码密度”降到 <strong>低密度 / 超低密度 / 极限粗码</strong>；还认不出就用 <strong>单码 + 极限粗码</strong>。</p>
+    <p class="hint desktop-only" style="margin:0 0 10px;">2K 宽屏优先选 <strong>8 码/页（4×2）</strong>，二维码会几乎铺满整屏，白边只剩规范要求的静区；摄像头好可从“稳妥 260ms”逐档试到“极限 140ms”，漏页多就退回上一档。摄像头差时把“每屏码数”降到 <strong>4 码/页或更少</strong>，再把“单码密度”降到 <strong>低密度 / 超低密度 / 极限粗码</strong>；还认不出就用 <strong>单码 + 极限粗码</strong>。</p>
+    <p class="hint mobile-only" style="margin:0 0 10px;">手机发、手机扫：优先用 <strong>2 码/页或单码</strong>，速度先用稳妥 260ms；另一台手机稍微拿远扫不清时，把单码密度降到 <strong>低密度 / 超低密度 / 极限粗码</strong>；还认不出就用 <strong>单码 + 极限粗码</strong>。</p>
     <div class="actions">
       <button class="btn primary" id="generateBtn" type="button">生成二维码（自动全屏）</button>
       <span class="status" id="sendStatus"></span>
@@ -954,15 +1044,15 @@
       </div>
       <div class="fix-row" id="fixRow">
         <label class="fix-label" for="fixCodeInput">补帧补码</label>
-        <input class="fix-input" id="fixCodeInput" type="text" inputmode="text" autocomplete="off" spellcheck="false" autocapitalize="characters" placeholder="数字码例：7922+1-12；字母码例：ABCDEFGH">
+        <input class="fix-input" id="fixCodeInput" type="text" inputmode="text" autocomplete="off" spellcheck="false" autocapitalize="characters" placeholder="粘贴或输入补码">
         <select class="mic-select" id="micSelect" title="选择电脑麦克风"><option value="">默认麦克风</option></select>
         <button class="btn small ghost" id="soundBtn" type="button">听音：关</button>
         <span class="mic-level" id="micLevel" title="麦克风实时电平">电平 --</span>
         <button class="btn small" id="fixBtn" type="button">补扫缺帧</button>
         <span class="status" id="fixStatus"></span>
-        <button class="fs-exit" id="fsExitBtn" type="button">退出全屏 (Esc)</button>
+        <button class="fs-exit" id="fsExitBtn" type="button" title="退出全屏 (Esc)">退出全屏</button>
       </div>
-      <div class="fix-hint">“听音：开”时电脑麦克风会听手机发出的回传音，自动补播缺帧；手输补码时数字码只打数字和 + -，字母码只打 A–Z（大小写均可），不要混输。全屏时输入框固定在屏幕底部、自动聚焦。</div>
+      <div class="fix-hint">“听音：开”时电脑麦克风会听手机发出的回传音，自动补播缺帧；手输补码时数字码只打数字和 + -，字母码只打 A–Z（大小写均可），不要混输。电脑全屏时输入框在底部并自动聚焦；手机全屏不会自动弹键盘，点输入框再输入。</div>
       <div class="qr-wrap">
         <canvas id="qrCanvas" aria-label="动态二维码"></canvas>
       </div>
@@ -15627,10 +15717,15 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
   /* ============================================================
      电脑端听音：麦克风收音 → 解码手机回传的缺帧位图 → 自动补帧
      ============================================================ */
-  var soundPrefOn = true;
+  function isTouchLikeViewport() {
+    return !!(window.matchMedia && window.matchMedia('(max-width: 900px), (pointer: coarse)').matches);
+  }
+  var soundPrefOn = !isTouchLikeViewport();
   var savedMicId = '';
   try {
-    if (localStorage.getItem('qtbPcSound') === '0') soundPrefOn = false;
+    var savedSoundPref = localStorage.getItem('qtbPcSound');
+    if (savedSoundPref === '0') soundPrefOn = false;
+    else if (savedSoundPref === '1') soundPrefOn = true;
     savedMicId = localStorage.getItem('qtbPcMic') || '';
   } catch (e) {}
   var soundLink = {
@@ -16041,7 +16136,9 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       refreshMicSelect();
       soundLink.lastError = msg;
       showFixStatus(msg, 'error');
-      try { $('fixCodeInput').focus(); } catch (e) {}
+      if (!isTouchLikeViewport()) {
+        try { $('fixCodeInput').focus(); } catch (e) {}
+      }
     });
   }
 
@@ -16147,7 +16244,9 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       try { localStorage.setItem('qtbPcSound', '1'); } catch (e) {}
       startSoundListen();
     }
-    try { $('fixCodeInput').focus(); } catch (e) {}
+    if (!isTouchLikeViewport()) {
+      try { $('fixCodeInput').focus(); } catch (e) {}
+    }
   });
 
   $('fixBtn').addEventListener('click', toggleFixPlayback);
@@ -16232,7 +16331,8 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     var full = document.fullscreenElement === $('playStage');
     $('fullscreenBtn').textContent = full ? '退出全屏' : '全屏放大';
     if (play.running) setTimeout(rerenderCurrentPage, 40);
-    if (full) {
+    var touchLike = isTouchLikeViewport();
+    if (full && !touchLike) {
       setTimeout(function () {
         if (document.fullscreenElement === $('playStage') && play.running) {
           try { $('fixCodeInput').focus(); } catch (e) {}
@@ -17163,6 +17263,13 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     }
     if (p.parity) {
       if (!s.grid && p.grid) s.grid = p.grid;
+      // 指针到末尾后，校验页一开始就立刻回到开头；真正的回绕/漏帧判定仍等下一轮数据页。
+      var parityPage = p.grid ? Math.floor(p.pi / p.grid) : -1;
+      var dataPageCount = Math.max(1, Math.ceil(s.total / (s.grid || p.grid || 1)));
+      if (parityPage === 0 && s.page === dataPageCount - 1 && s.cursorSeq !== 0) {
+        s.cursorSeq = 0;
+        updateProgress();
+      }
       if (!s.parity[p.pi]) s.parity[p.pi] = { grid: p.grid, pi: p.pi, bytes: p.bytes };
       tryRecover(s);
       if (s.got === s.total && !state.complete) {
