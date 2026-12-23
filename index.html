@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' blob: data:; media-src blob: data:; connect-src 'none'; font-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; worker-src 'self'; manifest-src 'self'">
-<title>二维码文本桥 · 离线扫码端 · v2.0-beta2</title>
+<title>二维码文本桥 · 离线扫码端 · v2.0-beta3</title>
 
 <meta name="theme-color" content="#0b1220">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -398,6 +398,7 @@
     line-height: 1.5;
   }
   .stage-actions { display: flex; gap: 8px; margin-left: auto; }
+  .play-phase { display: none; }
   .qr-wrap {
     display: flex;
     justify-content: center;
@@ -448,7 +449,35 @@
   .play-stage:fullscreen::backdrop { background: #fff; }
   .play-stage:fullscreen .stage-top { display: none; }
   .play-stage:fullscreen .fix-hint { display: none; }
-  .play-stage:fullscreen .qr-wrap { order: 1; width: 100vw; height: calc(100vh - 56px); min-height: 0; }
+  .play-stage:fullscreen .play-phase {
+    display: block;
+    order: 0;
+    flex: 0 0 30px;
+    width: 100%;
+    height: 30px;
+    line-height: 30px;
+    padding: 0 12px;
+    box-sizing: border-box;
+    background: #07111f;
+    color: #dbe8fb;
+    font-size: 13px;
+    font-weight: 600;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: .02em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .play-stage:fullscreen .play-phase::before {
+    content: '● ';
+    color: #45d6c2;
+    font-size: 10px;
+    vertical-align: 1px;
+  }
+  .play-stage:fullscreen .play-phase.phase-parity { background: #2f2008; color: #ffe0a8; }
+  .play-stage:fullscreen .play-phase.phase-parity::before { color: #f5a623; }
+  .play-stage:fullscreen .qr-wrap { order: 1; width: 100vw; height: calc(100vh - 86px); min-height: 0; }
   .play-stage:fullscreen .fix-row {
     order: 2;
     width: 100%;
@@ -509,6 +538,11 @@
   /* 手机/窄屏全屏发送：QR 区自动占满剩余高度，补码栏自动换行，退出按钮始终可见 */
   @media (max-width: 900px) {
     .play-stage:fullscreen { height: 100vh; height: 100dvh; }
+    .play-stage:fullscreen .play-phase {
+      flex: 0 0 30px;
+      padding: 0 100px 0 12px;
+      font-size: 12.5px;
+    }
     .play-stage:fullscreen .qr-wrap {
       order: 1;
       flex: 1 1 auto;
@@ -732,6 +766,22 @@
     background: #0c1627;
   }
   .frame-map { display: block; width: 100%; height: 0; }
+  .parity-map-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 7px;
+    padding-top: 7px;
+    border-top: 1px dashed rgba(150, 170, 200, .18);
+    color: var(--muted);
+    font-size: 11px;
+    line-height: 1.2;
+    font-variant-numeric: tabular-nums;
+  }
+  .parity-map-row[hidden] { display: none; }
+  .parity-map-label { flex: 0 0 auto; color: #c3d2e7; white-space: nowrap; }
+  .parity-map { flex: 1 1 0; width: 0; min-width: 40px; height: 12px; display: block; }
+  .parity-map-text { flex: 0 0 auto; min-width: 36px; text-align: right; color: #f5c46a; white-space: nowrap; }
   .frame-map-legend {
     display: flex;
     flex-wrap: wrap;
@@ -746,6 +796,7 @@
   .fm-green { background: #2fd46f; }
   .fm-red { background: #ef4444; }
   .fm-gray { background: #55657a; }
+  .fm-parity { background: #f5a623; }
   .fm-pointer { background: transparent; border: 2px solid #ffd84d; width: 7px; height: 7px; }
   .receive-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 12px; }
   .sound-settings { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin-top: 9px; }
@@ -915,7 +966,7 @@
 <div class="app">
   <header class="top">
     <div class="brand">
-      <h1>二维码文本桥 <span class="ver-badge">v2.0-beta2</span></h1>
+      <h1>二维码文本桥 <span class="ver-badge">v2.0-beta3</span></h1>
       <span class="pwa-badge" id="pwaBadge">正在准备离线包…</span>
       <p>把文字、图片或文件放到一端，用摄像头取走。支持一页多码（最多 8 码/页）动态轮播，局域网离线可用、不装软件。</p>
     </div>
@@ -1042,6 +1093,7 @@
           <button class="btn small ghost" id="stopBtn" type="button">停止</button>
         </div>
       </div>
+      <div class="play-phase" id="playPhase" aria-live="polite"></div>
       <div class="fix-row" id="fixRow">
         <label class="fix-label" for="fixCodeInput">补帧补码</label>
         <input class="fix-input" id="fixCodeInput" type="text" inputmode="text" autocomplete="off" spellcheck="false" autocapitalize="characters" placeholder="粘贴或输入补码">
@@ -1057,7 +1109,7 @@
         <canvas id="qrCanvas" aria-label="动态二维码"></canvas>
       </div>
     </section>
-    <p class="hint" style="margin:14px 0 0;">二维码会循环播放，手机端读到“已收齐”为止。截图/小字优先选“截图无损 PNG”；一页 6/8 码时手机横屏扫整页更快。</p>
+    <p class="hint" style="margin:14px 0 0;">二维码会循环播放，顶部会标明当前是“数据页”还是“校验页”；校验页只在漏页时用于自动补回，全部扫齐会直接完成，不用等校验页。手机端读到“已收齐”为止。截图/小字优先选“截图无损 PNG”；一页 6/8 码时手机横屏扫整页更快。</p>
   </section>
 
   <!-- ===== 视图：接收端 ===== -->
@@ -1086,11 +1138,17 @@
           </div>
           <div class="frame-map-wrap">
             <canvas class="frame-map" id="frameMap" aria-label="帧扫描盘面图：绿=已扫，红=确定没扫，灰=还没扫到，黄框=当前指针"></canvas>
+            <div class="parity-map-row" id="parityMapRow" hidden>
+              <span class="parity-map-label" id="parityMapLabel">校验页</span>
+              <canvas class="parity-map" id="parityMap" aria-label="校验页进度：橙色=已到过的校验页，黄框=当前校验页"></canvas>
+              <span class="parity-map-text" id="parityMapText">0 / 0</span>
+            </div>
           </div>
           <div class="frame-map-legend">
             <span><i class="fm-swatch fm-green"></i>已扫</span>
             <span><i class="fm-swatch fm-red"></i>确定没扫</span>
             <span><i class="fm-swatch fm-gray"></i>还没扫到</span>
+            <span><i class="fm-swatch fm-parity"></i>校验页</span>
             <span><i class="fm-swatch fm-pointer"></i>当前指针</span>
           </div>
         </div>
@@ -1134,7 +1192,7 @@
       <li>摄像头垃圾、码点看不清时：发送端选“单码 / 2 码页”＋“超低密度 / 极限粗码”。码会明显变大变稀疏，但总帧数更多、一轮更久；往中间档调直到能稳定识别。</li>
           <li>多码极速页建议手机横屏、离屏幕近一点，让整页二维码铺满取景框。</li>
           <li>若安卓默认调到长焦镜头、要跑很远才能扫，点取景框左上角“镜头”换主摄/广角；选择会自动记住。</li>
-          <li>若某一页比较糊，轻轻前后移动手机重新对焦；漏掉的帧会在下一轮补上。缺帧补码从扫码开始就实时显示并随进度更新，不用等第一轮播完。</li>
+          <li>若某一页比较糊，轻轻前后移动手机重新对焦；漏掉的帧会在下一轮补上。缺帧补码从扫码开始就实时显示并随进度更新，不用等第一轮播完。盘面图下方会单独显示校验页进度；校验页只在有缺页时用于自动补回，全部扫齐会直接完成，不用等它播完。</li>
           <li>电脑端或手机端都可以点“上传视频读码”：选一段本地录好的二维码视频逐帧解码，不上传网络；视频保持静音不播放声音，回传音在视频读码时强制关闭。</li>
           <li>回传速度默认“稳妥”。电脑识别不出时，先把手机音量调大，再依次试“标准 / 稳妥 / 极稳”；环境很好才用“极速”。只回传缺帧信息，不含正文。</li>
           <li>第一次联网打开并等顶部显示“离线包已就绪”后，Safari 点“分享 → 添加到主屏幕”。以后从桌面图标打开，飞行模式也能扫码。</li>
@@ -15346,8 +15404,15 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     var full = document.fullscreenElement === $('playStage');
     var cssW, cssH;
     if (full) {
-      cssW = Math.max(320, window.innerWidth || 1280);
-      cssH = Math.max(200, (window.innerHeight || 720) - 56);
+      var wrap = $('qrCanvas').parentElement;
+      var rect = wrap ? wrap.getBoundingClientRect() : null;
+      var cs = wrap ? window.getComputedStyle(wrap) : null;
+      var padX = cs ? ((parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0)) : 0;
+      var padY = cs ? ((parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0)) : 0;
+      var rectW = rect && rect.width ? rect.width : (wrap && wrap.clientWidth) || window.innerWidth || 1280;
+      var rectH = rect && rect.height ? rect.height : (wrap && wrap.clientHeight) || ((window.innerHeight || 720) - 86);
+      cssW = Math.max(200, Math.floor(rectW - padX));
+      cssH = Math.max(140, Math.floor(rectH - padY));
     } else {
       var wrap = $('qrCanvas').parentElement;
       cssW = Math.max(280, Math.floor(wrap.clientWidth || 900));
@@ -15440,6 +15505,13 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     }
   }
 
+  function setPlayPhase(text, isParity) {
+    var el = $('playPhase');
+    if (!el) return;
+    el.textContent = text || '';
+    el.className = 'play-phase' + (isParity ? ' phase-parity' : ' phase-data');
+  }
+
   function renderPage(index) {
     if (!play.meta) return;
     try {
@@ -15455,21 +15527,27 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       var nums = [];
       for (var q = 0; q < curFrames.length; q++) nums.push(curFrames[q] + 1);
       $('playStatus').textContent = '补帧播放 · 第 ' + (index + 1) + ' / ' + play.pageCount + ' 页（只播帧 ' + nums.join('、') + '）';
+      setPlayPhase('补帧页 ' + (index + 1) + ' / ' + play.pageCount, false);
       return true;
     }
     var grid = meta.mode.cols * meta.mode.rows;
     var dataPages = meta.dataPageCount || Math.ceil(meta.total / grid);
+    var parityPages = meta.parityPageCount || 0;
     var status;
-    if (index >= dataPages) {
-      status = '循环播放 · 第 ' + (index + 1) + ' / ' + play.pageCount + ' 页（校验页 ' +
-        (index - dataPages + 1) + ' / ' + (meta.parityPageCount || 0) + ' · 漏页自动补回）';
+    if (meta.total === 1) {
+      status = '单页二维码 · 扫一次即可';
+      setPlayPhase('数据页 1 / 1 · 单页扫码', false);
+    } else if (index >= dataPages) {
+      var parityNo = index - dataPages + 1;
+      status = '循环播放 · 校验页 ' + parityNo + ' / ' + parityPages + '（仅漏页时自动补回 · 总 ' + play.pageCount + ' 页）';
+      setPlayPhase('校验页 ' + parityNo + ' / ' + parityPages + ' · 漏页自动补回', true);
     } else {
       var first = index * grid + 1;
       var last = Math.min(meta.total, (index + 1) * grid);
       var frameTxt = first === last ? ('帧 ' + first + ' / ' + meta.total) : ('帧 ' + first + '–' + last + ' / ' + meta.total);
-      status = '循环播放 · 第 ' + (index + 1) + ' / ' + play.pageCount + ' 页（' + frameTxt + '）';
+      status = '循环播放 · 数据页 ' + (index + 1) + ' / ' + dataPages + '（' + frameTxt + ' · 总 ' + play.pageCount + ' 页）';
+      setPlayPhase('数据页 ' + (index + 1) + ' / ' + dataPages + ' · ' + frameTxt, false);
     }
-    if (meta.total === 1) status = '单页二维码 · 扫一次即可';
     $('playStatus').textContent = status;
     return true;
   }
@@ -16918,6 +16996,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     panel.classList.add('show');
     var roundText;
     if (s.videoEnded) roundText = '视频已读完';
+    else if (s.cursorMode === 'parity') roundText = '校验页播放中';
     else if ((s.rounds || 0) < 1) roundText = '正在扫第一轮';
     else roundText = (s.rounds || 0) > 1 ? ('已播完 ' + s.rounds + ' 轮') : '已播完一轮';
     $('missingTitle').textContent = roundText + '，还差 ' + missing.length + ' 帧（已收 ' + s.got + ' / ' + s.total + ' 帧）';
@@ -16967,6 +17046,9 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       s.page = page;
       s.cursorSeq = seq;
       s.firstDataSeq = seq;
+      s.cursorMode = 'data';
+      s.parityCursor = -1;
+      s.paritySeen = {};
       return true;
     }
     if (page === s.page) {
@@ -16980,10 +17062,13 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       // 发送端一轮播完回到开头：旧轮当前页到末尾算已过，再进入新轮
       markPassedRange(s, s.page, dataPages - 1);
       s.wrapped = true;
+      s.paritySeen = {};
       markPassedRange(s, 0, page - 1);
     }
     s.page = page;
     s.cursorSeq = seq;
+    s.cursorMode = 'data';
+    s.parityCursor = -1;
     return true;
   }
 
@@ -17026,12 +17111,65 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       ctx.fillStyle = color;
       ctx.fillRect(x, y, cell, cell);
     }
-    if (s.cursorSeq >= 0 && s.cursorSeq < total && !state.complete) {
+    if (s.cursorSeq >= 0 && s.cursorSeq < total && !state.complete && s.cursorMode !== 'parity') {
       var px = (s.cursorSeq % cols) * pitch;
       var py = Math.floor(s.cursorSeq / cols) * pitch;
       ctx.strokeStyle = '#ffd84d';
       ctx.lineWidth = 2;
       ctx.strokeRect(px - 1, py - 1, cell + 2, cell + 2);
+    }
+  }
+
+  function parityPageTotalForSession(s) {
+    if (!s || !s.total || !s.parityCapable) return 0;
+    var grid = s.grid || 1;
+    return parityPageCountFor(Math.max(1, Math.ceil(s.total / grid)));
+  }
+
+  function drawParityMap() {
+    var row = $('parityMapRow');
+    var c = $('parityMap');
+    var txt = $('parityMapText');
+    if (!row || !c) return;
+    var s = state.session;
+    var total = parityPageTotalForSession(s);
+    if (!total || !s.paritySeen) {
+      row.hidden = true;
+      c.width = 1; c.height = 1;
+      c.style.height = '0px';
+      if (txt) txt.textContent = '';
+      return;
+    }
+    row.hidden = false;
+    var active = (!state.complete && s.cursorMode === 'parity' && s.parityCursor >= 0 && s.parityCursor < total) ? s.parityCursor : -1;
+    if (txt) txt.textContent = active >= 0 ? ((active + 1) + ' / ' + total) : ('0 / ' + total);
+    var width = Math.floor(c.clientWidth || 0);
+    if (width < 40) {
+      var rowW = row.clientWidth || 280;
+      var labelEl = $('parityMapLabel');
+      var reserve = (labelEl ? labelEl.offsetWidth : 36) + (txt ? txt.offsetWidth : 44) + 28;
+      width = Math.max(60, rowW - reserve);
+    }
+    var height = 12;
+    var dpr = Math.min(2, window.devicePixelRatio || 1);
+    c.width = Math.max(1, Math.round(width * dpr));
+    c.height = Math.max(1, Math.round(height * dpr));
+    c.style.height = height + 'px';
+    var ctx = c.getContext('2d');
+    if (!ctx) return;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, width, height);
+    var gap = 2;
+    var cellW = Math.max(1, (width - gap * (total - 1)) / total);
+    for (var i = 0; i < total; i++) {
+      var x = i * (cellW + gap);
+      ctx.fillStyle = s.paritySeen[i] ? '#f5a623' : '#3a4b63';
+      ctx.fillRect(x, 0, cellW, height);
+      if (i === active) {
+        ctx.strokeStyle = '#ffd84d';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(x - 1, -1, cellW + 2, height + 2);
+      }
     }
   }
 
@@ -17046,18 +17184,26 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       pct = Math.round((got / total) * 100);
       pct = Math.max(0, Math.min(100, pct));
     }
+    var parityTotal = parityPageTotalForSession(s);
+    var inParity = !!(s && !state.complete && s.cursorMode === 'parity' && parityTotal);
     var progState = '';
     if (s && total && !state.complete && got < total) {
       if (s.videoEnded) progState = ' · 视频已读完，还差 ' + (total - got) + ' 帧';
       else if (state.videoMode) progState = ' · 本地视频解码中';
+      else if (inParity) progState = ' · 校验页播放中（漏页自动补回）';
       else if ((s.rounds || 0) < 1) progState = ' · 正在扫第一轮';
       else if (!s.hintReady) progState = ' · 已过一轮，继续收新码';
       else progState = ' · 已播完一轮，还差 ' + (total - got) + ' 帧';
     }
-    var cursorTxt = (s && total && s.cursorSeq >= 0) ? (' · 当前第 ' + (s.cursorSeq + 1) + ' / ' + total + ' 帧') : '';
+    var cursorTxt = '';
+    if (s && total) {
+      if (inParity) cursorTxt = ' · 当前校验页 ' + (Math.max(0, s.parityCursor) + 1) + ' / ' + parityTotal;
+      else if (s.cursorSeq >= 0) cursorTxt = ' · 当前第 ' + (s.cursorSeq + 1) + ' / ' + total + ' 帧';
+    }
     $('progressText').textContent = total ? ('已接收 ' + got + ' / ' + total + ' 帧' + cursorTxt + (s && s.recovered ? '（校验补回 ' + s.recovered + '）' : '') + progState) : '等待扫码';
     $('progressPct').textContent = total ? pct + '%' : '0%';
     drawFrameMap();
+    drawParityMap();
     updateMissingUI(s);
     notePhoneMissingState(s);
     kickPhoneSound();
@@ -17100,8 +17246,12 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       sawParity: false,
       dataHigh: -1,
       grid: 0,
+      parityCapable: false,
       page: -1,
       cursorSeq: -1,
+      cursorMode: 'data',
+      parityCursor: -1,
+      paritySeen: {},
       firstDataSeq: -1,
       wrapped: false,
       passed: new Uint8Array(total),
@@ -17262,13 +17412,19 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       s = state.session;
     }
     if (p.parity) {
+      s.parityCapable = true;
+      var pg = p.grid || s.grid || 1;
       if (!s.grid && p.grid) s.grid = p.grid;
-      // 指针到末尾后，校验页一开始就立刻回到开头；真正的回绕/漏帧判定仍等下一轮数据页。
-      var parityPage = p.grid ? Math.floor(p.pi / p.grid) : -1;
-      var dataPageCount = Math.max(1, Math.ceil(s.total / (s.grid || p.grid || 1)));
-      if (parityPage === 0 && s.page === dataPageCount - 1 && s.cursorSeq !== 0) {
-        s.cursorSeq = 0;
-        updateProgress();
+      var dataPageCount = Math.max(1, Math.ceil(s.total / pg));
+      var parityTotal = parityPageCountFor(dataPageCount);
+      if (parityTotal > 0) {
+        // 校验页有自己的独立进度区：不再把数据指针伪装成第 0 帧；只有下一轮数据页到达才回绕。
+        var parityPage = Math.max(0, Math.min(parityTotal - 1, Math.floor(p.pi / pg)));
+        var parityChanged = s.cursorMode !== 'parity' || s.parityCursor !== parityPage || !s.paritySeen[parityPage];
+        s.cursorMode = 'parity';
+        s.parityCursor = parityPage;
+        s.paritySeen[parityPage] = 1;
+        if (parityChanged) updateProgress();
       }
       if (!s.parity[p.pi]) s.parity[p.pi] = { grid: p.grid, pi: p.pi, bytes: p.bytes };
       tryRecover(s);
@@ -17282,6 +17438,10 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       }
       return;
     }
+    var wasParity = s.cursorMode === 'parity';
+    if (p.grid) s.parityCapable = true;
+    s.cursorMode = 'data';
+    s.parityCursor = -1;
     var posChanged = noteDataFramePos(s, p.seq, p.grid);
     if (!s.chunks[p.seq]) {
       s.chunks[p.seq] = p.bytes;
@@ -17289,7 +17449,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       s.lastNewAt = Date.now();
       if ((s.rounds || 0) > 0 && !s.hintReady) scheduleMissingHintCheck(s);
       updateProgress();
-    } else if (posChanged) {
+    } else if (posChanged || wasParity) {
       updateProgress();
     }
     tryRecover(s);
